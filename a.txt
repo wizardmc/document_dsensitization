@@ -1,0 +1,11 @@
+curl -X POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions -H "Authorization: Bearer sk-cf39b950c0f440b2a0888732b39610ab" -H "Content-Type: application/json" -d '{
+    "model": "qwen3-8b-ft-202512292248-cd71-21529aa9",
+    "messages": [
+        {"role":"user","content":"hi"}
+      ],
+    "stream": true,
+    "top_p": 0.8,
+    "temperature": 0.7,
+    "enable_thinking": false,
+    "thinking_budget": 4000
+}'

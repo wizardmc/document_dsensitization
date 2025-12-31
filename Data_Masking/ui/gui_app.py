@@ -113,6 +113,8 @@ class ProcessingThread(QThread):
             print(f"[DEBUG] 开始处理文件: {self.file_path}")
             print(f"[DEBUG] 输出目录: {self.output_dir}")
             print(f"[DEBUG] 是否脱敏: {self.is_mask}")
+            print(f"[DEBUG] 自定义词汇数量: {len(self.custom_words)}")
+            print(f"[DEBUG] 自定义词汇内容: {self.custom_words}")
             
             # 设置混合上下文感知策略
             print("[DEBUG] 正在设置混合上下文感知策略...")
@@ -127,8 +129,14 @@ class ProcessingThread(QThread):
                     try:
                         if not hybrid_strategy.set_custom_replacement(original, replacement):
                             print(f"警告: 无法添加自定义脱敏词: {original} -> {replacement}")
+                        else:
+                            print(f"[DEBUG] 成功添加自定义脱敏词: {original} -> {replacement}")
                     except Exception as e:
                         print(f"添加自定义脱敏词时出错: {original} -> {replacement}, 错误: {str(e)}")
+                
+                # 同步自定义词汇到处理器，确保 apply_custom_words 方法可以正确工作
+                for original, replacement in self.custom_words.items():
+                    self.custom_words_handler.add_custom_word(original, replacement)
             
             # 初始化进度
             from Data_Masking.ui.progress_steps import ProgressSteps
@@ -183,6 +191,17 @@ class ProcessingThread(QThread):
                             enable_parallel=False
                         )
                         print(f"[DEBUG] process_document_file 调用成功")
+                        
+                        # 在完整脱敏处理后，额外应用自定义脱敏词
+                        if self.custom_words:
+                            print(f"[DEBUG] 应用 {len(self.custom_words)} 个自定义脱敏词...")
+                            masked_md_content = self.custom_words_handler.apply_custom_words(masked_md_content)
+                            
+                            # 保存应用自定义脱敏词后的内容
+                            with open(masked_md_file_path, 'w', encoding='utf-8') as f:
+                                f.write(masked_md_content)
+                            print(f"[DEBUG] 自定义脱敏词应用完成")
+                        
                     except Exception as doc_error:
                         print(f"[ERROR] process_document_file 调用失败!")
                         print(f"[ERROR] 错误类型: {type(doc_error).__name__}")
@@ -218,10 +237,12 @@ class ProcessingThread(QThread):
                 # 发送完成信号
                 self.finished_signal.emit(masked_md_file_path, os.path.basename(masked_md_file_path))
             else:
-                # 获取原始文件名（不含扩展名和_masked后缀）
+                # 获取原始文件名（不含扩展名和_masked/_unmasked后缀）
                 original_name = os.path.splitext(os.path.basename(self.file_path))[0]
                 if original_name.endswith('_masked'):
-                    original_name = original_name.replace('_masked', '')
+                    original_name = original_name[:-7]  # 移除 '_masked'
+                elif original_name.endswith('_unmasked'):
+                    original_name = original_name[:-9]  # 移除 '_unmasked'
                 
                 # 读取脱敏后的内容
                 with open(self.file_path, 'r', encoding='utf-8') as f:
@@ -388,14 +409,9 @@ class MainWindow(QMainWindow):
         
         # 创建状态栏并添加居中的备注信息
         self.statusBar = self.statusBar()
-        # 创建一个标签用于显示状态栏信息
-        status_label = QLabel("当前为早期测试版本，可能存在bug，谨慎用于严肃场景。反馈、交流加wx:higher-farther")
-        status_label.setAlignment(Qt.AlignCenter)
-        status_label.setStyleSheet("color: #666; font-style: italic;") # 应用样式到标签
 
         # 添加伸缩项、标签、伸缩项以实现居中
         self.statusBar.addWidget(QWidget(), 1)  # 左侧伸缩项
-        self.statusBar.addWidget(status_label)  # 居中标签
         self.statusBar.addWidget(QWidget(), 1)  # 右侧伸缩项
         
         # 初始化自定义词汇处理器
@@ -950,6 +966,9 @@ class MainWindow(QMainWindow):
             
             # 如果是脱敏文件，显示脱敏实体信息
             if filename.endswith('_masked.md'):
+                # 重新加载映射表，确保获取子线程中保存的最新映射
+                self.masker._load_mapping()
+                
                 # 获取脱敏实体信息
                 masked_entities = self.masker.get_masked_entities(content)
                 

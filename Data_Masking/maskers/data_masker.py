@@ -240,8 +240,11 @@ class DataMasker:
         返回:
             Dict[str, Tuple[str, str]]: 脱敏标记到原始文本和实体类型的映射
         """
-        # 查找所有脱敏标记 - 支持两种格式：旧格式 __MASKED_[hash]__ 和新格式 __MASKED_[type]_[hash]__
-        pattern = r'__MASKED_(?:[a-z]+_)?[0-9a-f]{8}__'
+        # 查找所有脱敏标记 - 支持多种格式：
+        # 1. 旧格式 __MASKED_[hash]__ 
+        # 2. 英文类型名格式 __MASKED_[type]_[hash]__
+        # 3. 中文类型名格式 __MASKED_[中文类型]_[hash]__ (如 __MASKED_机构名_d43ed339__)
+        pattern = r'__MASKED_(?:[\u4e00-\u9fa5a-zA-Z]+_)?[0-9a-f]{8}__'
         masked_ids = re.findall(pattern, masked_text)
         
         # 创建结果字典
@@ -284,8 +287,11 @@ class DataMasker:
             # 使用策略类的unmask方法先处理一遍
             masked_text = strategy.unmask(masked_text)
         
-        # 查找所有脱敏标记 - 支持两种格式：旧格式 __MASKED_[hash]__ 和新格式 __MASKED_[type]_[hash]__
-        pattern = r'__MASKED_(?:[a-z]+_)?[0-9a-f]{8}__'
+        # 查找所有脱敏标记 - 支持多种格式：
+        # 1. 旧格式 __MASKED_[hash]__ 
+        # 2. 英文类型名格式 __MASKED_[type]_[hash]__
+        # 3. 中文类型名格式 __MASKED_[中文类型]_[hash]__ (如 __MASKED_机构名_d43ed339__)
+        pattern = r'__MASKED_(?:[\u4e00-\u9fa5a-zA-Z]+_)?[0-9a-f]{8}__'
         masked_ids = re.findall(pattern, masked_text)
         
         # 如果没有脱敏标记，直接返回原文本
