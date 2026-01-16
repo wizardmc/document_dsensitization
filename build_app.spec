@@ -28,8 +28,8 @@ datas = [
     (os.path.join(project_root, 'Data_Masking', 'ui', 'templates'), 'Data_Masking/ui/templates'),
     # 映射文件目录（运行时会创建，但需要包含目录结构）
     (os.path.join(project_root, 'Data_Masking', 'ui', 'maps'), 'Data_Masking/ui/maps'),
-    # 配置文件示例
-    (os.path.join(project_root, 'config.example.json'), '.'),
+    # 默认配置文件（不含 API Key，用户首次运行时需要配置）
+    (os.path.join(project_root, 'config.default.json'), '.'),
     # 图标文件
     (os.path.join(project_root, 'pic', 'icon.jpeg'), 'pic'),
 ]
@@ -85,6 +85,27 @@ hiddenimports = [
     # torch 需要的依赖
     'unittest',
     'unittest.mock',
+    
+    # PDF 处理依赖
+    'cv2',
+    'magic_pdf',
+    'magic_pdf.data',
+    'magic_pdf.data.data_reader_writer',
+    'magic_pdf.data.dataset',
+    'magic_pdf.model',
+    'magic_pdf.config',
+    'magic_pdf.utils',
+    
+    # YOLO/目标检测依赖
+    'ultralytics',
+    'ultralytics.nn',
+    'ultralytics.utils',
+    'ultralytics.engine',
+    
+    # Word 文档处理
+    'docx',
+    'docx.document',
+    'docx.opc',
 ]
 
 # 排除不需要的模块（减小包体积）

@@ -30,8 +30,8 @@ from PyQt5.QtWidgets import (
 )
 
 # 导入自定义UI组件
-from ui_components import TextInputWidget
-from ui_components.temp_file_handler import TempFileHandler
+from Data_Masking.ui.ui_components import TextInputWidget
+from Data_Masking.ui.ui_components.temp_file_handler import TempFileHandler
 from PyQt5.QtCore import Qt, QThread, pyqtSignal, QSize, QUrl, QMimeData
 from PyQt5.QtGui import QFont, QIcon, QDragEnterEvent, QDropEvent, QPixmap, QPalette, QColor
 from PyQt5.QtWidgets import QApplication
@@ -70,7 +70,8 @@ def set_macos_style(app):
 # 文件处理线程
 class ProcessingThread(QThread):
     progress_signal = pyqtSignal(int)
-    step_signal = pyqtSignal(str)  # 新增步骤信号
+    step_signal = pyqtSignal(str)  # 步骤信号
+    detail_progress_signal = pyqtSignal(int, int, str)  # 详细进度信号：(当前行, 总行数, 阶段描述)
     finished_signal = pyqtSignal(str, str)
     error_signal = pyqtSignal(str)
     
@@ -153,7 +154,8 @@ class ProcessingThread(QThread):
             
             if self.is_mask:
                 # 文档转换阶段
-                self.step_signal.emit("转换文档格式...（耗时较长，请耐心等待）")
+                self.step_signal.emit("转换文档格式...")
+                self.detail_progress_signal.emit(0, 0, "正在解析文档结构...")
                 self.progress_signal.emit(30)
                 self.msleep(100)
                 
@@ -171,9 +173,15 @@ class ProcessingThread(QThread):
                     with open(masked_md_file_path, 'r', encoding='utf-8') as f:
                         masked_md_content = f.read()
                     
+                    # 统计行数并显示进度
+                    lines = masked_md_content.split('\n')
+                    total_lines = len(lines)
+                    self.detail_progress_signal.emit(0, total_lines, "应用自定义脱敏词...")
+                    
                     # 使用自定义词汇处理器应用自定义脱敏词
-                    # 这样可以确保所有自定义词汇都被正确应用
                     masked_md_content = self.custom_words_handler.apply_custom_words(masked_md_content)
+                    
+                    self.detail_progress_signal.emit(total_lines, total_lines, "自定义脱敏词应用完成")
                     
                     # 保存修改后的内容
                     with open(masked_md_file_path, 'w', encoding='utf-8') as f:
@@ -183,19 +191,34 @@ class ProcessingThread(QThread):
                     print(f"[DEBUG] 开始调用 process_document_file...")
                     print(f"[DEBUG] 文件扩展名: {os.path.splitext(self.file_path)[1]}")
                     try:
+                        # 设置进度回调
+                        def progress_callback(current, total, stage):
+                            self.detail_progress_signal.emit(current, total, stage)
+                            # 根据阶段更新总进度
+                            if total > 0:
+                                stage_progress = int(30 + (current / total) * 60)
+                                self.progress_signal.emit(min(stage_progress, 90))
+                        
                         masked_md_content, masked_content_list_path = self.doc_masker.process_document_file(
                             file_path=self.file_path,
                             mask=True,
                             output_dir=self.output_dir,
                             save_mapping=True,
-                            enable_parallel=False
+                            enable_parallel=False,
+                            progress_callback=progress_callback
                         )
                         print(f"[DEBUG] process_document_file 调用成功")
                         
                         # 在完整脱敏处理后，额外应用自定义脱敏词
                         if self.custom_words:
                             print(f"[DEBUG] 应用 {len(self.custom_words)} 个自定义脱敏词...")
+                            lines = masked_md_content.split('\n')
+                            total_lines = len(lines)
+                            self.detail_progress_signal.emit(0, total_lines, "应用自定义脱敏词...")
+                            
                             masked_md_content = self.custom_words_handler.apply_custom_words(masked_md_content)
+                            
+                            self.detail_progress_signal.emit(total_lines, total_lines, "自定义脱敏词应用完成")
                             
                             # 保存应用自定义脱敏词后的内容
                             with open(masked_md_file_path, 'w', encoding='utf-8') as f:
@@ -211,26 +234,15 @@ class ProcessingThread(QThread):
                         traceback.print_exc()
                         raise
                 
-                # 提取敏感实体阶段
-                self.step_signal.emit("提取敏感实体...")
-                for i in range(30, 50):
-                    self.progress_signal.emit(i)
-                    self.msleep(20)
-                
-                # 脱敏替换阶段
-                self.step_signal.emit("执行脱敏替换...")
-                for i in range(50, 70):
-                    self.progress_signal.emit(i)
-                    self.msleep(20)
-                
                 # 结果保存阶段
                 self.step_signal.emit("保存处理结果...")
-                for i in range(70, 90):
-                    self.progress_signal.emit(i)
-                    self.msleep(20)
+                self.detail_progress_signal.emit(0, 0, "正在保存文件...")
+                self.progress_signal.emit(95)
+                self.msleep(100)
                 
                 # 完成阶段
                 self.step_signal.emit("处理完成")
+                self.detail_progress_signal.emit(0, 0, "")
                 self.progress_signal.emit(100)
                 self.msleep(100)
                 
@@ -447,8 +459,8 @@ class MainWindow(QMainWindow):
         # 创建菜单栏
         self.create_menu_bar()
 
-        # 不再在启动时检查模型
-        # self.check_models()
+        # 检查 API Key 配置
+        self.check_api_key_config()
     
     def create_menu_bar(self):
         """创建菜单栏"""
@@ -468,25 +480,77 @@ class MainWindow(QMainWindow):
         download_models_action = help_menu.addAction("下载PDF处理模型")
         download_models_action.triggered.connect(lambda: self.check_models(silent=False))
 
+    def check_api_key_config(self):
+        """检查 API Key 是否已配置，未配置时弹出配置对话框"""
+        try:
+            from Data_Masking.remote_ner_model import is_api_key_configured
+            
+            if not is_api_key_configured():
+                # API Key 未配置，弹出首次配置对话框
+                from Data_Masking.ui.remote_model_config_dialog import RemoteModelConfigDialog
+                
+                QMessageBox.information(
+                    self, 
+                    "首次使用配置", 
+                    "欢迎使用文档脱敏工具！\n\n"
+                    "检测到 API Key 尚未配置。\n"
+                    "请在接下来的对话框中配置 API Key 以使用实体识别功能。"
+                )
+                
+                dialog = RemoteModelConfigDialog(self, first_time_setup=True)
+                result = dialog.exec_()
+                
+                # 如果用户取消配置，提示警告
+                if result != QDialog.Accepted:
+                    QMessageBox.warning(
+                        self,
+                        "配置未完成",
+                        "API Key 未配置，文档脱敏功能可能无法正常使用。\n\n"
+                        "您可以随时通过菜单 \"设置\" -> \"远程模型配置\" 进行配置。"
+                    )
+        except Exception as e:
+            print(f"[WARNING] 检查 API Key 配置时出错: {e}")
+
     def open_remote_model_config(self):
         """打开远程模型配置对话框"""
         from Data_Masking.ui.remote_model_config_dialog import RemoteModelConfigDialog
         dialog = RemoteModelConfigDialog(self)
         dialog.exec_()
 
+    def get_app_data_dir(self):
+        """获取应用数据目录，确保在可写位置"""
+        import sys
+        
+        # 如果是打包后的应用，使用用户文档目录
+        if getattr(sys, 'frozen', False):
+            home_dir = os.path.expanduser('~')
+            app_data_dir = os.path.join(home_dir, 'Documents', 'DocumentMasker')
+        else:
+            # 开发环境，使用源码目录
+            app_data_dir = os.path.dirname(os.path.abspath(__file__))
+        
+        return app_data_dir
+    
     def init_masker(self):
         """初始化脱敏器"""
         global MAP_FOLDER, OUTPUT_FOLDER, UPLOAD_FOLDER
         
+        # 获取应用数据目录
+        app_data_dir = self.get_app_data_dir()
+        
         # 配置文件夹路径
-        MAP_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'maps')
-        OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
-        UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
+        MAP_FOLDER = os.path.join(app_data_dir, 'maps')
+        OUTPUT_FOLDER = os.path.join(app_data_dir, 'output')
+        UPLOAD_FOLDER = os.path.join(app_data_dir, 'uploads')
         
         # 确保目录存在
         os.makedirs(MAP_FOLDER, exist_ok=True)
         os.makedirs(OUTPUT_FOLDER, exist_ok=True)
         os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+        
+        print(f"[INFO] 应用数据目录: {app_data_dir}")
+        print(f"[INFO] 映射文件目录: {MAP_FOLDER}")
+        print(f"[INFO] 输出文件目录: {OUTPUT_FOLDER}")
         
         # 初始化脱敏器
         self.masker = DataMasker(mapping_file=os.path.join(MAP_FOLDER, 'masking_map.pkl'))
@@ -669,6 +733,10 @@ class MainWindow(QMainWindow):
         self.step_label = QLabel("准备就绪")
         self.step_label.setStyleSheet("font-weight: bold;")
         
+        # 详细进度标签（显示当前行/总行数）
+        self.detail_progress_label = QLabel("")
+        self.detail_progress_label.setStyleSheet("color: #666; font-size: 12px;")
+        
         # 进度条
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
@@ -676,6 +744,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setVisible(False)
         
         progress_layout.addWidget(self.step_label)
+        progress_layout.addWidget(self.detail_progress_label)
         progress_layout.addWidget(self.progress_bar)
         progress_group.setLayout(progress_layout)
         
@@ -933,6 +1002,7 @@ class MainWindow(QMainWindow):
         # 连接信号
         self.processing_thread.progress_signal.connect(self.update_progress)
         self.processing_thread.step_signal.connect(self.update_step)  # 连接步骤信号
+        self.processing_thread.detail_progress_signal.connect(self.update_detail_progress)  # 连接详细进度信号
         self.processing_thread.finished_signal.connect(self.on_processing_finished)
         self.processing_thread.error_signal.connect(self.on_processing_error)
         
@@ -948,10 +1018,20 @@ class MainWindow(QMainWindow):
         self.step_label.setText(step_text)
         self.progress_bar.setVisible(True)
     
+    def update_detail_progress(self, current, total, stage):
+        """更新详细进度显示"""
+        if total > 0:
+            self.detail_progress_label.setText(f"{stage}... ({current}/{total})")
+        elif stage:
+            self.detail_progress_label.setText(f"{stage}...")
+        else:
+            self.detail_progress_label.setText("")
+    
     def on_processing_finished(self, file_path, filename):
         """处理完成事件"""
-        # 隐藏进度条
+        # 隐藏进度条和清除详细进度
         self.progress_bar.setVisible(False)
+        self.detail_progress_label.setText("")
         
         # 保存处理后的文件路径
         self.masked_file_path = file_path
@@ -996,8 +1076,9 @@ class MainWindow(QMainWindow):
     
     def on_processing_error(self, error_msg):
         """处理错误事件"""
-        # 隐藏进度条
+        # 隐藏进度条和清除详细进度
         self.progress_bar.setVisible(False)
+        self.detail_progress_label.setText("")
         
         # 显示错误消息
         QMessageBox.critical(self, "处理错误", f"处理文件时出错: {error_msg}")
@@ -1053,6 +1134,8 @@ class MainWindow(QMainWindow):
         
         # 连接信号
         self.processing_thread.progress_signal.connect(self.update_progress)
+        self.processing_thread.step_signal.connect(self.update_step)
+        self.processing_thread.detail_progress_signal.connect(self.update_detail_progress)
         self.processing_thread.finished_signal.connect(self.on_processing_finished)
         self.processing_thread.error_signal.connect(self.on_processing_error)
         
@@ -1084,6 +1167,8 @@ class MainWindow(QMainWindow):
         
         # 连接信号
         self.processing_thread.progress_signal.connect(self.update_progress)
+        self.processing_thread.step_signal.connect(self.update_step)
+        self.processing_thread.detail_progress_signal.connect(self.update_detail_progress)
         self.processing_thread.finished_signal.connect(self.on_processing_finished)
         self.processing_thread.error_signal.connect(self.on_processing_error)
         

@@ -11,6 +11,24 @@ from magic_pdf.data.read_api import read_local_office
 from magic_pdf.utils.office_to_pdf import ConvertToPdfError
 
 
+def get_output_base_dir():
+    """获取输出基础目录，确保在可写位置"""
+    import sys
+    import tempfile
+    
+    # 如果是打包后的应用，使用用户目录
+    if getattr(sys, 'frozen', False):
+        # 打包后的应用，使用用户文档目录
+        home_dir = os.path.expanduser('~')
+        output_base = os.path.join(home_dir, 'Documents', 'DocumentMasker', 'output')
+    else:
+        # 开发环境，使用当前目录
+        output_base = os.path.abspath('output')
+    
+    os.makedirs(output_base, exist_ok=True)
+    return output_base
+
+
 def pdf_to_markdown(pdf_file_path):
     """
     将PDF文件转换为Markdown格式
@@ -23,8 +41,10 @@ def pdf_to_markdown(pdf_file_path):
     """
     name_without_suff = pdf_file_path.split(".")[0]
 
-    # 准备环境
-    local_image_dir, local_md_dir = "output/images", "output"
+    # 准备环境 - 使用可写目录
+    output_base = get_output_base_dir()
+    local_image_dir = os.path.join(output_base, "images")
+    local_md_dir = output_base
     image_dir = str(os.path.basename(local_image_dir))
 
     os.makedirs(local_image_dir, exist_ok=True)
@@ -64,6 +84,53 @@ def pdf_to_markdown(pdf_file_path):
     return md_content, content_list_content
 
 
+def docx_to_markdown_simple(docx_file_path):
+    """
+    使用 python-docx 直接读取 .docx 文件（不需要 LibreOffice）
+    
+    参数:
+        docx_file_path (str): docx文件路径
+    
+    返回:
+        tuple: (markdown内容, 内容列表)
+    """
+    try:
+        from docx import Document
+    except ImportError:
+        raise ImportError(
+            "处理 .docx 文件需要安装 python-docx 库。\n"
+            "请运行: pip install python-docx"
+        )
+    
+    doc = Document(docx_file_path)
+    
+    md_lines = []
+    content_list = []
+    
+    for para in doc.paragraphs:
+        text = para.text.strip()
+        if not text:
+            continue
+        
+        # 检测标题样式
+        if para.style.name.startswith('Heading'):
+            try:
+                level = int(para.style.name.replace('Heading ', ''))
+                md_lines.append('#' * level + ' ' + text)
+                content_list.append({"type": "title", "title": text, "level": level})
+            except ValueError:
+                md_lines.append(text)
+                content_list.append({"type": "text", "text": text})
+        else:
+            md_lines.append(text)
+            content_list.append({"type": "text", "text": text})
+        
+        md_lines.append('')  # 空行分隔
+    
+    md_content = '\n'.join(md_lines)
+    return md_content, content_list
+
+
 def office_to_markdown(office_file_path):
     """
     将Office文档转换为Markdown格式
@@ -74,18 +141,64 @@ def office_to_markdown(office_file_path):
     返回:
         tuple: (markdown内容, 内容列表)
     """
+    import sys
+    
+    # 获取文件扩展名
+    _, ext = os.path.splitext(office_file_path)
+    ext = ext.lower()
+    
+    # 对于 .docx 文件，优先尝试使用 python-docx（不需要 LibreOffice）
+    if ext == '.docx':
+        try:
+            print("[DEBUG] 尝试使用 python-docx 处理 .docx 文件...")
+            return docx_to_markdown_simple(office_file_path)
+        except ImportError:
+            print("[DEBUG] python-docx 未安装，尝试使用 LibreOffice...")
+        except Exception as e:
+            print(f"[DEBUG] python-docx 处理失败: {e}，尝试使用 LibreOffice...")
+    
     # 检查soffice命令是否存在
-    if not shutil.which('soffice'):
-        raise FileNotFoundError(
-            "无法找到'soffice'命令。请安装LibreOffice或OpenOffice，并确保'soffice'命令在系统PATH中。\n"
-            "在macOS上，您可以使用Homebrew安装：brew install --cask libreoffice\n"
-            "或者从官方网站下载：https://www.libreoffice.org/download/"
-        )
+    soffice_path = shutil.which('soffice')
+    
+    # macOS 上 LibreOffice 可能安装在 /Applications 目录
+    if not soffice_path and sys.platform == 'darwin':
+        # 检查常见的 macOS LibreOffice 安装路径
+        macos_paths = [
+            '/Applications/LibreOffice.app/Contents/MacOS/soffice',
+            os.path.expanduser('~/Applications/LibreOffice.app/Contents/MacOS/soffice'),
+        ]
+        for path in macos_paths:
+            if os.path.exists(path):
+                soffice_path = path
+                # 添加到 PATH
+                os.environ['PATH'] = os.path.dirname(path) + ':' + os.environ.get('PATH', '')
+                break
+    
+    if not soffice_path:
+        # 如果是 .docx 文件，提供更友好的错误信息
+        if ext == '.docx':
+            raise FileNotFoundError(
+                "处理 .docx 文件失败。\n\n"
+                "解决方案（任选其一）：\n"
+                "1. 安装 python-docx: pip install python-docx\n"
+                "2. 安装 LibreOffice: brew install --cask libreoffice\n\n"
+                "安装后请重启应用程序。"
+            )
+        else:
+            raise FileNotFoundError(
+                f"处理 {ext} 文件需要安装 LibreOffice。\n\n"
+                "安装方法：\n"
+                "• macOS: brew install --cask libreoffice\n"
+                "• 或从官网下载: https://www.libreoffice.org/download/\n\n"
+                "安装后请重启应用程序。"
+            )
     
     name_without_suff = office_file_path.split(".")[0]
     
-    # 准备环境
-    local_image_dir, local_md_dir = "output/images", "output"
+    # 准备环境 - 使用可写目录
+    output_base = get_output_base_dir()
+    local_image_dir = os.path.join(output_base, "images")
+    local_md_dir = output_base
     image_dir = str(os.path.basename(local_image_dir))
     
     os.makedirs(local_image_dir, exist_ok=True)

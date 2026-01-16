@@ -148,7 +148,7 @@ class DataMasker:
         
         return entities
     
-    def mask_text(self, text: str, save_mapping: bool = True, num_workers: int = 4, enable_parallel: bool = False) -> str:
+    def mask_text(self, text: str, save_mapping: bool = True, num_workers: int = 4, enable_parallel: bool = False, progress_callback: Optional[callable] = None) -> str:
         """对文本进行脱敏处理
         
         参数:
@@ -156,12 +156,13 @@ class DataMasker:
             save_mapping (bool): 是否保存映射表，默认为True
             num_workers (int): 并行处理的工作线程数，默认为4
             enable_parallel (bool): 是否启用并行处理，默认为False
+            progress_callback (callable): 进度回调函数，接收参数(current, total, stage)
         
         返回:
             str: 脱敏后的文本
         """
         # 使用NER模型识别实体，根据设置决定是否启用并行处理
-        ner_result = recognize_entities(text, save_to_file=False, num_workers=num_workers if enable_parallel else 1)
+        ner_result = recognize_entities(text, save_to_file=False, num_workers=num_workers if enable_parallel else 1, progress_callback=progress_callback)
         entities = ner_result.get("output", [])
         
         # 使用正则表达式查找额外的实体

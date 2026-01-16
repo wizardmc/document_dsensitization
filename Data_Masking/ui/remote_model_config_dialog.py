@@ -12,26 +12,47 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt
 
+# 导入配置工具函数
+from Data_Masking.remote_ner_model import (
+    load_config, save_config, get_user_config_path, 
+    is_api_key_configured, set_api_key
+)
+
 
 class RemoteModelConfigDialog(QDialog):
     """远程模型配置对话框"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, first_time_setup=False):
         super().__init__(parent)
-        self.config_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-            'config.json'
-        )
+        self.first_time_setup = first_time_setup
         self.init_ui()
-        self.load_config()
+        self.load_config_data()
 
     def init_ui(self):
         """初始化UI"""
-        self.setWindowTitle("远程模型配置")
+        if self.first_time_setup:
+            self.setWindowTitle("首次配置 - 请输入 API Key")
+        else:
+            self.setWindowTitle("远程模型配置")
         self.setMinimumWidth(600)
         self.setMinimumHeight(500)
 
         layout = QVBoxLayout()
+
+        # 首次配置时显示提示信息
+        if self.first_time_setup:
+            info_label = QLabel("欢迎使用文档脱敏工具！\n请先配置 API Key 以使用远程模型进行实体识别。")
+            info_label.setStyleSheet("""
+                QLabel {
+                    background-color: #e8f4fd;
+                    border: 1px solid #0078d7;
+                    border-radius: 4px;
+                    padding: 10px;
+                    font-size: 14px;
+                    color: #0078d7;
+                }
+            """)
+            layout.addWidget(info_label)
 
         # 创建标签页
         tab_widget = QTabWidget()
@@ -50,6 +71,11 @@ class RemoteModelConfigDialog(QDialog):
 
         layout.addWidget(tab_widget)
 
+        # 配置文件路径提示
+        config_path_label = QLabel(f"配置文件位置: {get_user_config_path()}")
+        config_path_label.setStyleSheet("color: #666; font-size: 11px;")
+        layout.addWidget(config_path_label)
+
         # 按钮组
         button_layout = QHBoxLayout()
 
@@ -60,7 +86,7 @@ class RemoteModelConfigDialog(QDialog):
         button_layout.addStretch()
 
         save_btn = QPushButton("保存")
-        save_btn.clicked.connect(self.save_config)
+        save_btn.clicked.connect(self.save_config_data)
         button_layout.addWidget(save_btn)
 
         cancel_btn = QPushButton("取消")
@@ -182,14 +208,10 @@ class RemoteModelConfigDialog(QDialog):
         widget.setLayout(layout)
         return widget
 
-    def load_config(self):
+    def load_config_data(self):
         """加载配置"""
-        if not os.path.exists(self.config_path):
-            return
-
         try:
-            with open(self.config_path, 'r', encoding='utf-8') as f:
-                config = json.load(f)
+            config = load_config()
 
             # 加载模型配置
             model_config = config.get('model_config', {})
@@ -216,19 +238,28 @@ class RemoteModelConfigDialog(QDialog):
             self.user_prompt_input.setText(prompt_template.get('user_prompt', ''))
 
         except Exception as e:
-            QMessageBox.warning(self, "加载配置失败", f"无法加载配置: {str(e)}")
+            # 首次配置时可能加载失败，忽略错误
+            if not self.first_time_setup:
+                QMessageBox.warning(self, "加载配置失败", f"无法加载配置: {str(e)}")
 
-    def save_config(self):
+    def save_config_data(self):
         """保存配置"""
+        # 验证 API Key
+        api_key = self.api_key_input.text().strip()
+        if not api_key:
+            QMessageBox.warning(self, "配置错误", "API Key 不能为空，请输入有效的 API Key")
+            return
+        
         config = {
             "model_config": {
                 "model_type": "remote",
                 "api_type": self.api_type_combo.currentText(),
                 "api_base": self.api_base_input.text(),
-                "api_key": self.api_key_input.text(),
+                "api_key": api_key,
                 "model_name": self.model_name_input.text(),
                 "temperature": self.temperature_input.value(),
                 "max_tokens": self.max_tokens_input.value(),
+                "enable_thinking": False,
                 "timeout": self.timeout_input.value()
             },
             "ner_config": {
@@ -247,10 +278,14 @@ class RemoteModelConfigDialog(QDialog):
         }
 
         try:
-            with open(self.config_path, 'w', encoding='utf-8') as f:
-                json.dump(config, f, ensure_ascii=False, indent=2)
+            save_config(config)
+            
+            # 重置 NER 模型单例，以便重新加载配置
+            from Data_Masking.remote_ner_model import RemoteNERModel
+            RemoteNERModel._instance = None
+            RemoteNERModel._initialized = False
 
-            QMessageBox.information(self, "保存成功", "配置已成功保存")
+            QMessageBox.information(self, "保存成功", f"配置已成功保存到:\n{get_user_config_path()}")
             self.accept()
         except Exception as e:
             QMessageBox.critical(self, "保存失败", f"无法保存配置: {str(e)}")

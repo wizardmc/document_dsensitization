@@ -11,6 +11,7 @@ PyQt5>=5.15.0
 
 # 文档处理依赖
 magic-pdf>=0.6.0
+python-docx>=1.0.0  # Word文档处理，不需要LibreOffice
 
 # 打包工具（仅开发时需要）
 pyinstaller>=6.0.0

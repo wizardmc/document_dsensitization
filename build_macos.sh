@@ -103,20 +103,71 @@ if [ -f "config.example.json" ]; then
 fi
 
 # 创建运行说明
-cat > dist/使用说明.txt << EOF
+cat > dist/使用说明.txt << 'EOF'
 文档脱敏工具 - 使用说明
 ========================
 
-1. 首次使用请将 config.example.json 复制为 config.json
-2. 修改 config.json 中的 API 配置信息
-3. 双击 DocumentMasker.app 运行程序
+📦 首次运行步骤
+===============
 
-macOS 安全提示:
-- 如果提示"无法打开，因为无法验证开发者"
-- 请在 系统偏好设置 > 安全性与隐私 中点击"仍要打开"
-- 或者使用命令: xattr -cr DocumentMasker.app
+1. 首次运行配置
+   - 双击 DocumentMasker.app
+   - 如果提示"无法打开，因为无法验证开发者"，请按以下步骤操作：
 
-如有问题请联系开发者
+2. 解决安全提示（任选其一）
+   
+   方法 A - 系统设置（推荐）：
+   - 打开 系统设置 > 隐私与安全性
+   - 找到 "DocumentMasker.app 无法打开" 的提示
+   - 点击 "仍要打开" 按钮
+   
+   方法 B - 终端命令：
+   打开终端，运行：
+   xattr -cr DocumentMasker.app
+   
+   然后再次双击运行
+
+3. 配置文件设置
+   - 应用会在 ~/Documents/DocumentMasker/ 目录创建配置文件
+   - 首次运行后，编辑 ~/Documents/DocumentMasker/config.json
+   - 填入你的 API 密钥和配置信息
+
+4. 权限请求
+   - 网络权限：首次调用 API 时会请求，请点击"允许"
+   - 文件访问权限：访问文档目录时会请求，请点击"允许"
+
+📁 文件位置
+===========
+
+配置文件: ~/Documents/DocumentMasker/config.json
+输出文件: ~/Documents/DocumentMasker/output/
+映射文件: ~/Documents/DocumentMasker/maps/
+
+🔧 系统要求
+===========
+
+- macOS 10.15 (Catalina) 或更高版本
+- 网络连接（用于 API 调用）
+- 如需处理 Word 文档，建议安装 LibreOffice:
+  brew install --cask libreoffice
+
+❓ 常见问题
+===========
+
+Q: 应用无法打开？
+A: 按照上述"解决安全提示"步骤操作
+
+Q: 提示找不到配置文件？
+A: 首次运行后会自动创建，检查 ~/Documents/DocumentMasker/ 目录
+
+Q: 处理 Word 文档报错？
+A: 安装 LibreOffice: brew install --cask libreoffice
+
+Q: 如何查看日志？
+A: 从终端运行应用查看详细日志：
+   /path/to/DocumentMasker.app/Contents/MacOS/DocumentMasker
+
+如有其他问题，请联系开发者
 EOF
 
 # 创建 DMG 安装包（可选）

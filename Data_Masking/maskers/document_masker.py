@@ -16,7 +16,7 @@ class DocumentMasker:
         # 数据脱敏器
         self.masker = masker if masker else DataMasker(mapping_file)
     
-    def mask_document(self, content_list: List[Dict[str, Any]], save_mapping: bool = True, num_workers: int = 4, enable_parallel: bool = False) -> List[Dict[str, Any]]:
+    def mask_document(self, content_list: List[Dict[str, Any]], save_mapping: bool = True, num_workers: int = 4, enable_parallel: bool = False, progress_callback: Optional[callable] = None) -> List[Dict[str, Any]]:
         """对文档内容列表进行脱敏处理
         
         参数:
@@ -24,27 +24,39 @@ class DocumentMasker:
             save_mapping (bool): 是否保存映射表，默认为True
             num_workers (int): 并行处理的工作线程数，默认为4
             enable_parallel (bool): 是否启用并行处理，默认为False
+            progress_callback (callable): 进度回调函数，接收参数(current, total, stage)
         
         返回:
             List[Dict[str, Any]]: 脱敏后的文档内容列表
         """
         # 第一遍扫描：收集所有实体并建立映射关系
         print("第一遍扫描：收集所有实体并建立映射关系...")
+        total_items = len(content_list)
+        
+        if progress_callback:
+            progress_callback(0, total_items, "扫描文档实体")
         
         # 先将所有文本合并进行一次完整扫描，确保同一实体在整个文档中使用相同的映射
         all_text = ""
-        for item in content_list:
+        for i, item in enumerate(content_list):
             if "text" in item and item["text"]:
                 all_text += item["text"] + "\n\n"
             if "title" in item and item["title"]:
                 all_text += item["title"] + "\n\n"
+            if progress_callback:
+                progress_callback(i + 1, total_items, "扫描文档实体")
         
         # 对合并后的文本进行一次扫描，建立映射关系
         if all_text:
-            self.masker.mask_text(all_text, save_mapping=False)
+            if progress_callback:
+                progress_callback(0, 0, "识别敏感实体")
+            # 传递进度回调给mask_text，以便在NER模型处理时更新进度
+            self.masker.mask_text(all_text, save_mapping=False, progress_callback=progress_callback)
         
         # 第二遍：使用已建立的映射关系进行实际替换
         print("第二遍：使用已建立的映射关系进行实际替换...")
+        if progress_callback:
+            progress_callback(0, total_items, "执行脱敏替换")
         
         # 如果内容列表项数量足够多且启用了并行处理，使用并行处理
         if len(content_list) > 5 and enable_parallel:
@@ -74,8 +86,12 @@ class DocumentMasker:
         else:
             # 内容项数量较少，直接顺序处理
             masked_content_list = []
-            for item in content_list:
+            for i, item in enumerate(content_list):
                 masked_item = item.copy()
+                
+                # 更新进度
+                if progress_callback:
+                    progress_callback(i + 1, total_items, "脱敏处理中")
                 
                 # 对文本内容进行脱敏
                 if "text" in item and item["text"]:
@@ -297,7 +313,7 @@ class DocumentMasker:
         
         return unmasked_markdown
     
-    def process_document_file(self, file_path: str, mask: bool, output_dir: str = "./output", save_mapping: bool = True, enable_parallel: bool = False, num_workers: int = 4) -> Tuple[str, str]:
+    def process_document_file(self, file_path: str, mask: bool, output_dir: str = "./output", save_mapping: bool = True, enable_parallel: bool = False, num_workers: int = 4, progress_callback: Optional[callable] = None) -> Tuple[str, str]:
         """处理文档文件，支持脱敏和恢复
         
         参数:
@@ -307,6 +323,7 @@ class DocumentMasker:
             save_mapping (bool): 是否保存映射表，默认为True
             enable_parallel (bool): 是否启用并行处理，默认为False
             num_workers (int): 并行处理的工作线程数，默认为4
+            progress_callback (callable): 进度回调函数，接收参数(current, total, stage)
         
         返回:
             Tuple[str, str]: (处理后的Markdown内容, 内容列表文件路径)
@@ -338,8 +355,28 @@ class DocumentMasker:
         if file_extension in ['txt', 'md']:
             print(f"[DEBUG] 检测到文本文件，使用简单读取方式")
             try:
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    text_content = f.read()
+                # 尝试多种编码读取文本文件
+                text_content = None
+                encodings = ['utf-8', 'gbk', 'gb2312', 'gb18030', 'latin-1', 'cp1252']
+                
+                for encoding in encodings:
+                    try:
+                        print(f"[DEBUG] 尝试使用 {encoding} 编码读取文件")
+                        with open(file_path, 'r', encoding=encoding) as f:
+                            text_content = f.read()
+                        print(f"[DEBUG] 使用 {encoding} 编码成功读取文件")
+                        break
+                    except UnicodeDecodeError:
+                        continue
+                
+                # 如果所有编码都失败，使用二进制模式读取
+                if text_content is None:
+                    print(f"[DEBUG] 所有文本编码都失败，尝试二进制模式读取")
+                    with open(file_path, 'rb') as f:
+                        binary_content = f.read()
+                    # 使用 errors='replace' 替换无法解码的字符
+                    text_content = binary_content.decode('utf-8', errors='replace')
+                    print(f"[DEBUG] 二进制模式读取成功，使用replace策略处理编码问题")
                 
                 # 构造简单的content_list格式
                 content_list = [{"type": "text", "text": text_content}]
@@ -390,10 +427,13 @@ class DocumentMasker:
         # 根据操作类型进行脱敏或恢复处理
         if mask:
             # 脱敏处理
-            processed_content_list = self.mask_document(content_list, save_mapping, num_workers, enable_parallel)
+            processed_content_list = self.mask_document(content_list, save_mapping, num_workers, enable_parallel, progress_callback)
             # 将脱敏后的内容转换为Markdown格式
             md_content = ""
-            for item in processed_content_list:
+            total_items = len(processed_content_list)
+            for i, item in enumerate(processed_content_list):
+                if progress_callback:
+                    progress_callback(i + 1, total_items, "生成Markdown内容")
                 if item.get("type") == "title":
                     md_content += f"# {item.get('title', '')}\n\n"
                 else:

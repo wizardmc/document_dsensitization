@@ -29,7 +29,7 @@ class NERModelLoader:
         """直接处理单个文本"""
         return self.ner_pipeline.process_text(text)
 
-def recognize_entities(text, save_to_file=True, output_dir='output', output_filename='result.json', max_chunk_size=450, num_workers=4, enable_parallel=False):
+def recognize_entities(text, save_to_file=True, output_dir='output', output_filename='result.json', max_chunk_size=450, num_workers=4, enable_parallel=False, progress_callback=None):
     """
     使用远程NER模型识别文本中的实体
 
@@ -41,13 +41,14 @@ def recognize_entities(text, save_to_file=True, output_dir='output', output_file
         max_chunk_size (int): 每个文本块的最大字符数，默认为450
         num_workers (int): 并行处理的工作线程数，默认为4
         enable_parallel (bool): 是否启用并行处理，默认为False
+        progress_callback (callable): 进度回调函数，接收参数(current, total, stage)
 
     返回:
         dict: 识别结果的字典
     """
     # 直接使用远程NER模型的recognize_entities函数
     from Data_Masking.remote_ner_model import recognize_entities as remote_recognize_entities
-    return remote_recognize_entities(text, save_to_file, output_dir, output_filename, max_chunk_size, num_workers, enable_parallel)
+    return remote_recognize_entities(text, save_to_file, output_dir, output_filename, max_chunk_size, num_workers, enable_parallel, progress_callback)
 
 def batch_recognize_entities(texts, save_to_file=True, output_dir='output', output_filename_prefix='result', max_chunk_size=450, num_workers=4, enable_parallel=False):
     """

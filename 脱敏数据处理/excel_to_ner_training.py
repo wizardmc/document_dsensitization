@@ -90,6 +90,200 @@ TEXT_TEMPLATES = [
     '{法定代表人}是{公司简称}的法定代表人，联系电话{有效手机号}。',
 ]
 
+# =============================================================================
+# 负样本模板库 - 用于训练模型识别"不是实体"的文本
+# =============================================================================
+NEGATIVE_SAMPLES = [
+    # ===== 合同通用条款类 =====
+    "本合同一式两份，双方各执一份，具有同等法律效力。",
+    "双方协商一致，同意按照以下条款执行。",
+    "如有争议，双方应友好协商解决。",
+    "本协议自签订之日起生效。",
+    "以上内容经双方确认无误。",
+    "本合同未尽事宜，双方可另行协商补充。",
+    "合同附件与正文具有同等法律效力。",
+    "任何一方不得擅自变更或解除本合同。",
+    "本合同的修改须经双方书面同意。",
+    "甲方和乙方应严格履行各自的义务。",
+    "双方应本着诚实信用的原则履行合同。",
+    "合同期满后，双方可协商续签。",
+    "本合同自双方签字盖章后生效。",
+    "甲乙双方经友好协商，达成如下协议。",
+    "本协议一式三份，甲方持两份，乙方持一份。",
+    
+    # ===== 格式说明类（高风险误识别）=====
+    "中文按字标注，英文和数字按词或子词均可。",
+    "文档格式支持Word、PDF、OCR等。",
+    "甲方、乙方这种不是简称。",
+    "以下简称仅供参考。",
+    "法定代表人授权委托书。",
+    "请按照标准格式填写表格。",
+    "文件格式要求为PDF或Word格式。",
+    "表格中的信息仅供参考。",
+    "请使用中文填写以下内容。",
+    "英文名称可选填。",
+    "数据格式必须符合规范要求。",
+    "文档需要OCR识别后才能处理。",
+    "Word文档请转换为PDF格式提交。",
+    "格式不符合要求的将被退回。",
+    "中英文对照版本以中文为准。",
+    
+    # ===== 操作说明类 =====
+    "请在规定时间内提交材料。",
+    "详细信息请参阅附件。",
+    "如需修改请联系管理员。",
+    "请按照要求填写完整信息。",
+    "资料不完整的将不予受理。",
+    "请确保信息的真实性和准确性。",
+    "审核通过后将以短信形式通知。",
+    "具体操作步骤请参考操作手册。",
+    "如有疑问请咨询客服人员。",
+    "请仔细阅读以下注意事项。",
+    "材料提交后不可修改。",
+    "请保留好相关凭证以备查验。",
+    "逾期未提交视为自动放弃。",
+    "请按照模板要求填写申请表。",
+    "在线填写完成后请打印签字。",
+    
+    # ===== 法律条款类 =====
+    "违约责任按照相关法律法规执行。",
+    "保密条款适用于合同有效期内。",
+    "不可抗力因素导致的损失双方均不承担责任。",
+    "争议解决方式为仲裁或诉讼。",
+    "本合同受中华人民共和国法律管辖。",
+    "任何违约行为将承担相应法律责任。",
+    "知识产权归属按照法律规定执行。",
+    "保密期限为合同终止后三年内。",
+    "违约金按照合同总金额的百分之十计算。",
+    "因不可抗力导致合同无法履行的，双方互不追责。",
+    "本合同项下的权利义务不得转让。",
+    "合同纠纷由签订地人民法院管辖。",
+    "对于争议事项，双方应首先协商解决。",
+    "本合同的解释权归甲方所有。",
+    "法律法规另有规定的，从其规定。",
+    
+    # ===== 通用描述类 =====
+    "以上为本次会议的主要内容。",
+    "详见附件所列清单。",
+    "具体事宜另行通知。",
+    "特此说明。",
+    "此致敬礼。",
+    "谨此声明。",
+    "以下为详细说明。",
+    "请悉知。",
+    "请查收。",
+    "请知悉。",
+    "请予以配合。",
+    "请按时完成。",
+    "以上内容仅供参考。",
+    "请务必遵守相关规定。",
+    "如有变动另行通知。",
+    
+    # ===== 时间相关但非日期实体 =====
+    "工作日内完成审批。",
+    "节假日顺延。",
+    "营业时间为上午九点至下午五点。",
+    "周一至周五正常办公。",
+    "每月最后一个工作日汇总。",
+    "年度报告应于次年一月提交。",
+    "季度考核按季度末进行。",
+    "合同有效期为一年。",
+    "试用期三个月。",
+    "保修期为两年。",
+    
+    # ===== 金额相关但非实体的描述 =====
+    "费用由甲方承担。",
+    "税费另计。",
+    "价格包含运费。",
+    "金额以实际结算为准。",
+    "超出部分费用自理。",
+    "免费提供技术支持。",
+    "成本由双方分摊。",
+    "预算有限，请节约使用。",
+    "报销需提供正规发票。",
+    "费用标准按照公司规定执行。",
+    
+    # ===== 触发词相关但非实体 =====
+    "甲方承担主要责任。",
+    "乙方负责具体执行。",
+    "以下简称为便于表述。",
+    "法定代表人需亲自签字。",
+    "住所地以营业执照为准。",
+    "别名规则暂不适用。",
+    "触发词需要重新定义。",
+    "机构名应使用全称。",
+    "操作流程按规定执行。",
+    "语言要求为中文。",
+    
+    # ===== 文档处理相关 =====
+    "文档扫描后上传系统。",
+    "原件需要存档备查。",
+    "复印件需加盖公章。",
+    "电子版和纸质版同时提交。",
+    "档案保管期限为十年。",
+    "文件命名请使用统一格式。",
+    "附件大小不超过十兆。",
+    "支持批量导入功能。",
+    "数据导出为Excel格式。",
+    "系统自动备份数据。",
+    
+    # ===== 混淆性强的短句 =====
+    "信息安全需要重视。",
+    "数据保护是首要任务。",
+    "隐私权受法律保护。",
+    "实名认证后方可使用。",
+    "账户需要绑定手机。",
+    "验证码有效期五分钟。",
+    "密码需要定期修改。",
+    "权限管理由管理员负责。",
+    "登录失败请重试。",
+    "网络异常请稍后再试。",
+]
+
+# 混淆样本 - 包含类似实体格式但不应该被识别的文本
+CONFUSING_SAMPLES_TEMPLATES = [
+    # 含有"甲方""乙方"等触发词但不是实体
+    ("甲方应按照乙方要求提供相关材料。", []),
+    ("乙方有权对甲方的工作进行监督检查。", []),
+    ("甲乙双方应共同遵守本协议约定。", []),
+    ("法定代表人变更应及时通知对方。", []),
+    ("以下简称条款仅适用于本合同。", []),
+    
+    # 含有类似地址格式但不是实体
+    ("住所地变更需提前三十日书面通知。", []),
+    ("注册地与经营地不一致的情况。", []),
+    ("送达地址以本合同记载为准。", []),
+    ("办公地点可根据需要调整。", []),
+    
+    # 含有类似公司名称格式但不是实体
+    ("有限公司和股份公司的区别。", []),
+    ("集团公司的组织架构说明。", []),
+    ("子公司与分公司的法律地位不同。", []),
+    ("科技公司的发展前景广阔。", []),
+    ("建设工程公司资质要求。", []),
+    
+    # 含有数字但不是金额/电话
+    ("第一条至第十条为总则部分。", []),
+    ("共计五十页，请逐页查阅。", []),
+    ("产品型号为ABC-123。", []),
+    ("版本号更新至2.0版本。", []),
+    ("楼层为一至五层。", []),
+    
+    # 文档格式和工具名称
+    ("Word文档格式要求说明。", []),
+    ("PDF文件不可编辑。", []),
+    ("Excel表格模板下载。", []),
+    ("OCR识别准确率说明。", []),
+    ("PPT演示文稿制作要点。", []),
+    
+    # 语言和标注相关
+    ("中文标注规范说明。", []),
+    ("英文翻译需经审核。", []),
+    ("语言表述应简洁明了。", []),
+    ("操作说明请参阅手册。", []),
+    ("触发词列表见附录。", []),
+]
+
 
 # ============================================================
 # 大模型API配置 - 请在此处填写您的配置信息
@@ -236,6 +430,84 @@ def clean_value(value) -> Optional[str]:
     return value
 
 
+def create_negative_training_sample(text: str, entities: List[Dict] = None) -> Dict:
+    """
+    创建负样本训练数据（不包含实体或包含混淆实体的样本）
+    
+    Args:
+        text: 输入文本
+        entities: 实体列表，默认为空列表
+        
+    Returns:
+        训练样本字典
+    """
+    if entities is None:
+        entities = []
+    
+    system_prompt = (
+        "你是一个专业的命名实体识别助手。请识别文本中的敏感信息，包括："
+        "公司/机构名称、人名、手机号、电话号、金额数字、成立日期、省份名称、"
+        "城市名称、区县名称、地址、统一社会信用代码、纳税人识别号、组织机构代码、"
+        "网址、邮箱。注意：甲方、乙方这种不是简称，但企业的真实简称（如华为、腾讯、"
+        "阿里等）应该被识别为公司/机构名称。"
+    )
+    
+    user_prompt = (
+        "请识别以下文本中的实体信息，返回JSON格式，包含字段："
+        "span(实体文本), type(实体类型), start(起始位置), end(结束位置)。\n"
+        f"文本：{text}"
+    )
+    
+    assistant_response = json.dumps(entities, ensure_ascii=False)
+    
+    return {
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+            {"role": "assistant", "content": assistant_response}
+        ]
+    }
+
+
+def generate_negative_samples(num_samples: int = 100) -> List[Dict]:
+    """
+    生成负样本训练数据
+    
+    Args:
+        num_samples: 需要生成的负样本数量
+        
+    Returns:
+        负样本列表
+    """
+    negative_samples = []
+    
+    # 从纯负样本中选择
+    pure_negative_count = min(num_samples // 2, len(NEGATIVE_SAMPLES))
+    selected_negatives = random.sample(NEGATIVE_SAMPLES, pure_negative_count)
+    for text in selected_negatives:
+        sample = create_negative_training_sample(text, [])
+        negative_samples.append(sample)
+    
+    # 从混淆样本中选择
+    confusing_count = min(num_samples - pure_negative_count, len(CONFUSING_SAMPLES_TEMPLATES))
+    selected_confusing = random.sample(CONFUSING_SAMPLES_TEMPLATES, confusing_count)
+    for text, entities in selected_confusing:
+        sample = create_negative_training_sample(text, entities)
+        negative_samples.append(sample)
+    
+    # 如果还需要更多样本，重复使用
+    while len(negative_samples) < num_samples:
+        if random.random() < 0.5 and NEGATIVE_SAMPLES:
+            text = random.choice(NEGATIVE_SAMPLES)
+            sample = create_negative_training_sample(text, [])
+        else:
+            text, entities = random.choice(CONFUSING_SAMPLES_TEMPLATES)
+            sample = create_negative_training_sample(text, entities)
+        negative_samples.append(sample)
+    
+    return negative_samples[:num_samples]
+
+
 def find_all_occurrences(text: str, substring: str) -> List[int]:
     """找到所有子字符串出现的位置"""
     positions = []
@@ -343,7 +615,7 @@ def create_training_sample(text: str, entities: List[Dict]) -> Dict:
     }
 
 
-def process_excel(excel_path: str, output_path: str, samples_per_row: int = 3, header_row: int = None, enable_abbreviation: bool = True, max_rows: int = None):
+def process_excel(excel_path: str, output_path: str, samples_per_row: int = 3, header_row: int = None, enable_abbreviation: bool = True, max_rows: int = None, negative_ratio: float = 0.2):
     """
     处理Excel文件，生成训练数据（增量写入模式）
 
@@ -354,6 +626,7 @@ def process_excel(excel_path: str, output_path: str, samples_per_row: int = 3, h
         header_row: 表头所在行号（0-based），None表示自动检测
         enable_abbreviation: 是否启用公司简称生成
         max_rows: 最多处理多少行数据，None表示处理所有行
+        negative_ratio: 负样本占比，默认20%
     """
     print(f"读取Excel文件: {excel_path}")
 
@@ -442,12 +715,31 @@ def process_excel(excel_path: str, output_path: str, samples_per_row: int = 3, h
             print(f"[{idx + 1}/{len(df)}] 已写入 {len(row_samples)} 个样本，累计 {success_count} 个")
 
     print("-" * 50)
-    print(f"\n完成！共生成 {success_count} 个训练样本")
+    print(f"\n正样本生成完成！共生成 {success_count} 个正样本")
+    
+    # 生成负样本
+    if negative_ratio > 0:
+        num_negative = int(success_count * negative_ratio / (1 - negative_ratio))
+        print(f"\n开始生成负样本，目标数量: {num_negative}")
+        negative_samples = generate_negative_samples(num_negative)
+        
+        # 写入负样本
+        with open(output_path, 'a', encoding='utf-8') as f:
+            for sample in negative_samples:
+                f.write(json.dumps(sample, ensure_ascii=False) + '\n')
+        
+        print(f"已添加 {len(negative_samples)} 个负样本")
+        total_samples = success_count + len(negative_samples)
+        print(f"总样本数: {total_samples} (正样本: {success_count}, 负样本: {len(negative_samples)})")
+    else:
+        total_samples = success_count
+        print(f"\n总样本数: {total_samples}")
+    
     if llm_client:
         print(f"生成了 {len([v for v in abbreviation_cache.values() if v])} 个公司简称")
     print(f"训练数据已保存到: {output_path}")
     
-    return success_count
+    return total_samples
 
 
 def main():
@@ -460,6 +752,7 @@ def main():
     parser.add_argument('--enable-abbreviation', action='store_true', default=True, help='启用公司简称生成（默认启用）')
     parser.add_argument('--disable-abbreviation', dest='enable_abbreviation', action='store_false', help='禁用公司简称生成')
     parser.add_argument('--max-rows', '-n', type=int, default=None, help='最多处理多少行数据，不指定则处理所有行')
+    parser.add_argument('--negative-ratio', '-r', type=float, default=0.2, help='负样本占总样本的比例，默认0.2（20%%）')
 
     args = parser.parse_args()
 
@@ -472,7 +765,7 @@ def main():
         return
 
     # 处理Excel
-    process_excel(args.input, args.output, args.samples, args.header, args.enable_abbreviation, args.max_rows)
+    process_excel(args.input, args.output, args.samples, args.header, args.enable_abbreviation, args.max_rows, args.negative_ratio)
 
 
 if __name__ == '__main__':

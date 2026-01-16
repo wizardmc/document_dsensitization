@@ -4,10 +4,118 @@
 import json
 import os
 import re
+import sys
+import shutil
 import threading
 from typing import Dict, List, Any, Optional
 import requests
 from openai import OpenAI
+
+
+class APIKeyNotConfiguredError(Exception):
+    """API Key 未配置异常"""
+    pass
+
+
+def get_user_config_dir():
+    """获取用户配置目录"""
+    if getattr(sys, 'frozen', False):
+        # 打包后的应用，使用用户文档目录
+        home_dir = os.path.expanduser('~')
+        config_dir = os.path.join(home_dir, 'Documents', 'DocumentMasker')
+    else:
+        # 开发环境，使用项目根目录
+        config_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    
+    os.makedirs(config_dir, exist_ok=True)
+    return config_dir
+
+
+def get_default_config_path():
+    """获取默认配置文件路径（打包在应用中的）"""
+    if getattr(sys, 'frozen', False):
+        # 打包后的应用
+        base_path = sys._MEIPASS
+        return os.path.join(base_path, 'config.default.json')
+    else:
+        # 开发环境
+        return os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'config.default.json'
+        )
+
+
+def get_user_config_path():
+    """获取用户配置文件路径"""
+    return os.path.join(get_user_config_dir(), 'config.json')
+
+
+def load_config() -> Dict[str, Any]:
+    """加载配置文件，优先使用用户配置"""
+    user_config_path = get_user_config_path()
+    default_config_path = get_default_config_path()
+    
+    # 如果用户配置不存在，从默认配置复制
+    if not os.path.exists(user_config_path):
+        # 尝试从开发环境的 config.json 复制（如果存在且有 api_key）
+        dev_config_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'config.json'
+        )
+        
+        if os.path.exists(dev_config_path):
+            # 开发环境，直接使用 config.json
+            if not getattr(sys, 'frozen', False):
+                with open(dev_config_path, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+            # 打包环境，复制到用户目录
+            shutil.copy(dev_config_path, user_config_path)
+        elif os.path.exists(default_config_path):
+            # 从默认配置复制
+            shutil.copy(default_config_path, user_config_path)
+        else:
+            raise FileNotFoundError(
+                f"配置文件不存在，请检查安装是否完整\n"
+                f"默认配置路径: {default_config_path}"
+            )
+    
+    # 加载用户配置
+    with open(user_config_path, 'r', encoding='utf-8') as f:
+        config = json.load(f)
+    
+    return config
+
+
+def save_config(config: Dict[str, Any]):
+    """保存配置到用户目录"""
+    user_config_path = get_user_config_path()
+    os.makedirs(os.path.dirname(user_config_path), exist_ok=True)
+    
+    with open(user_config_path, 'w', encoding='utf-8') as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+
+
+def is_api_key_configured() -> bool:
+    """检查 API Key 是否已配置"""
+    try:
+        config = load_config()
+        api_key = config.get('model_config', {}).get('api_key', '')
+        return bool(api_key and api_key.strip())
+    except:
+        return False
+
+
+def set_api_key(api_key: str):
+    """设置 API Key"""
+    config = load_config()
+    if 'model_config' not in config:
+        config['model_config'] = {}
+    config['model_config']['api_key'] = api_key
+    save_config(config)
+    
+    # 重置单例，以便重新加载配置
+    RemoteNERModel._instance = None
+    RemoteNERModel._initialized = False
 
 
 class RemoteNERModel:
@@ -33,20 +141,15 @@ class RemoteNERModel:
 
     def _load_config(self) -> Dict[str, Any]:
         """加载配置文件"""
-        config_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'config.json'
-        )
-
-        if not os.path.exists(config_path):
-            raise FileNotFoundError(
-                f"配置文件不存在: {config_path}\n"
-                "请创建config.json文件并配置远程模型信息"
+        config = load_config()
+        
+        # 检查 API Key 是否已配置
+        api_key = config.get('model_config', {}).get('api_key', '')
+        if not api_key or not api_key.strip():
+            raise APIKeyNotConfiguredError(
+                "API Key 未配置，请先在设置中配置 API Key"
             )
-
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config = json.load(f)
-
+        
         return config
 
     def _init_client(self) -> OpenAI:
@@ -204,7 +307,8 @@ class RemoteNERModel:
 
 def recognize_entities(text, save_to_file=True, output_dir='output',
                       output_filename='result.json', max_chunk_size=450,
-                      num_workers=4, enable_parallel=False):
+                      num_workers=4, enable_parallel=False,
+                      progress_callback=None):
     """
     使用远程NER模型识别文本中的实体
 
@@ -216,6 +320,7 @@ def recognize_entities(text, save_to_file=True, output_dir='output',
         max_chunk_size (int): 每个文本块的最大字符数，默认为450
         num_workers (int): 并行处理的工作线程数，默认为4
         enable_parallel (bool): 是否启用并行处理，默认为False
+        progress_callback (callable): 进度回调函数，接收参数(current, total, stage)
 
     返回:
         dict: 识别结果的字典
@@ -271,22 +376,33 @@ def recognize_entities(text, save_to_file=True, output_dir='output',
 
         # 根据设置决定是否使用并行处理
         all_entities = []
+        total_chunks = len(chunks)
 
         if enable_parallel:
-            print(f"处理文本: 共{len(chunks)}个块，使用{num_workers}个工作线程并行处理...")
+            print(f"处理文本: 共{total_chunks}个块，使用{num_workers}个工作线程并行处理...")
+            if progress_callback:
+                progress_callback(0, total_chunks, "识别敏感实体（调用模型）")
 
+            completed = 0
             with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as executor:
                 futures = [executor.submit(process_chunk, data) for data in chunk_data]
                 for future in tqdm.tqdm(concurrent.futures.as_completed(futures),
                                        total=len(futures), desc="实体识别进度"):
                     chunk_entities = future.result()
                     all_entities.extend(chunk_entities)
+                    completed += 1
+                    if progress_callback:
+                        progress_callback(completed, total_chunks, "识别敏感实体（调用模型）")
         else:
-            print(f"处理文本: 共{len(chunks)}个块，使用顺序处理...")
+            print(f"处理文本: 共{total_chunks}个块，使用顺序处理...")
+            if progress_callback:
+                progress_callback(0, total_chunks, "识别敏感实体（调用模型）")
 
-            for data in tqdm.tqdm(chunk_data, desc="实体识别进度"):
+            for i, data in enumerate(tqdm.tqdm(chunk_data, desc="实体识别进度")):
                 chunk_entities = process_chunk(data)
                 all_entities.extend(chunk_entities)
+                if progress_callback:
+                    progress_callback(i + 1, total_chunks, "识别敏感实体（调用模型）")
 
         # 实体去重处理
         unique_entities = {}
