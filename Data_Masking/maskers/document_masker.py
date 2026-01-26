@@ -58,13 +58,16 @@ class DocumentMasker:
         if progress_callback:
             progress_callback(0, total_items, "执行脱敏替换")
         
-        # 如果内容列表项数量足够多且启用了并行处理，使用并行处理
-        if len(content_list) > 5 and enable_parallel:
+        # 决定并发策略：
+        # 1. 如果内容项数量较多（>5），在内容项级别并发，每个内容项内部顺序处理
+        # 2. 如果内容项数量较少（<=5），顺序处理内容项，但每个内容项内部可以并发处理文本块
+        if len(content_list) > 5 and enable_parallel and num_workers > 1:
+            # 策略1：内容项级别并发
             # 定义处理单个内容项的函数
             def process_item(item):
                 masked_item = item.copy()
                 
-                # 对文本内容进行脱敏
+                # 对文本内容进行脱敏（内部不再并发，避免过度并发）
                 if "text" in item and item["text"]:
                     masked_item["text"] = self.masker.mask_text(item["text"], save_mapping=False, num_workers=1, enable_parallel=False)
                 
@@ -76,7 +79,7 @@ class DocumentMasker:
             
             # 并行处理所有内容项
             masked_content_list = []
-            print(f"处理文档内容: 共{len(content_list)}个内容项，使用{num_workers}个工作线程并行处理...")
+            print(f"处理文档内容: 共{len(content_list)}个内容项，使用{num_workers}个工作线程在内容项级别并行处理...")
             
             with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as executor:
                 # 使用tqdm显示进度
@@ -84,8 +87,9 @@ class DocumentMasker:
                 for future in tqdm.tqdm(concurrent.futures.as_completed(futures), total=len(futures), desc="内容项脱敏进度"):
                     masked_content_list.append(future.result())
         else:
-            # 内容项数量较少，直接顺序处理
+            # 策略2：顺序处理内容项，但每个内容项内部可以并发处理文本块
             masked_content_list = []
+            print(f"处理文档内容: 共{len(content_list)}个内容项，顺序处理内容项，内部并发处理文本块...")
             for i, item in enumerate(content_list):
                 masked_item = item.copy()
                 
@@ -93,13 +97,23 @@ class DocumentMasker:
                 if progress_callback:
                     progress_callback(i + 1, total_items, "脱敏处理中")
                 
-                # 对文本内容进行脱敏
+                # 对文本内容进行脱敏（内部可以并发处理文本块）
                 if "text" in item and item["text"]:
-                    masked_item["text"] = self.masker.mask_text(item["text"], save_mapping=False)
+                    masked_item["text"] = self.masker.mask_text(
+                        item["text"], 
+                        save_mapping=False, 
+                        num_workers=num_workers,
+                        enable_parallel=enable_parallel
+                    )
                 
                 # 处理其他可能包含文本的字段
                 if "title" in item and item["title"]:
-                    masked_item["title"] = self.masker.mask_text(item["title"], save_mapping=False)
+                    masked_item["title"] = self.masker.mask_text(
+                        item["title"], 
+                        save_mapping=False,
+                        num_workers=num_workers,
+                        enable_parallel=enable_parallel
+                    )
                 
                 masked_content_list.append(masked_item)
         
@@ -195,20 +209,29 @@ class DocumentMasker:
         print("第一遍扫描：收集所有实体并建立映射关系...")
         
         # 先对整个Markdown内容进行一次完整扫描，确保同一实体在整个文档中使用相同的映射
-        self.masker.mask_text(markdown_content, save_mapping=False)
+        # 使用并发处理以加快扫描速度
+        self.masker.mask_text(
+            markdown_content, 
+            save_mapping=False,
+            num_workers=num_workers,
+            enable_parallel=enable_parallel
+        )
         
         # 第二遍：使用已建立的映射关系进行实际替换
         print("第二遍：使用已建立的映射关系进行实际替换...")
         
-        # 如果段落数量足够多且启用了并行处理，使用并行处理
-        if len(paragraphs_to_process) > 5 and enable_parallel:
+        # 决定并发策略：
+        # 1. 如果段落数量较多（>5），在段落级别并发
+        # 2. 如果段落数量较少（<=5），顺序处理段落，但每个段落内部可以并发处理文本块
+        if len(paragraphs_to_process) > 5 and enable_parallel and num_workers > 1:
+            # 策略1：段落级别并发
             # 定义处理单个段落的函数
             def process_paragraph(paragraph):
                 return self.masker.mask_text(paragraph, save_mapping=False, num_workers=1, enable_parallel=False)
             
             # 并行处理所有段落
             masked_paragraphs_processed = []
-            print(f"处理Markdown文档: 共{len(paragraphs_to_process)}个段落，使用{num_workers}个工作线程并行处理...")
+            print(f"处理Markdown文档: 共{len(paragraphs_to_process)}个段落，使用{num_workers}个工作线程在段落级别并行处理...")
             
             with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as executor:
                 # 使用tqdm显示进度
@@ -224,16 +247,22 @@ class DocumentMasker:
             # 合并脱敏后的段落
             masked_markdown = ''.join(result_paragraphs)
         else:
-            # 段落数量较少，直接顺序处理
+            # 策略2：顺序处理段落，但每个段落内部可以并发处理文本块
             masked_paragraphs = []
+            print(f"处理Markdown文档: 共{len(paragraphs_to_process)}个段落，顺序处理段落，内部并发处理文本块...")
             for paragraph in paragraphs:
                 # 如果是空行或分隔符，直接添加
                 if not paragraph.strip() or re.match(r'(\n\n|\r\n\r\n)', paragraph):
                     masked_paragraphs.append(paragraph)
                     continue
                 
-                # 对段落文本进行脱敏
-                masked_paragraph = self.masker.mask_text(paragraph, save_mapping=False)
+                # 对段落文本进行脱敏（内部可以并发处理文本块）
+                masked_paragraph = self.masker.mask_text(
+                    paragraph, 
+                    save_mapping=False,
+                    num_workers=num_workers,
+                    enable_parallel=enable_parallel
+                )
                 masked_paragraphs.append(masked_paragraph)
             
             # 合并脱敏后的段落
@@ -396,19 +425,35 @@ class DocumentMasker:
                 from doc_preprocess.pdf2md import document_to_markdown
                 print(f"[DEBUG] document_to_markdown 导入成功")
             except Exception as import_error:
+                import sys
+                current_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
                 print(f"[ERROR] 导入 document_to_markdown 失败!")
+                print(f"[ERROR] 当前 Python 版本: {current_version}")
                 print(f"[ERROR] 错误类型: {type(import_error).__name__}")
                 print(f"[ERROR] 错误信息: {str(import_error)}")
                 print(f"[ERROR] 提示: PDF/Word文档处理需要Python 3.10+")
                 import traceback
                 traceback.print_exc()
-                raise TypeError(
-                    f"处理 {file_extension} 文件需要 Python 3.10 或更高版本。\n"
-                    f"当前使用的是 Python 3.9。\n"
-                    f"建议：\n"
-                    f"1. 升级到 Python 3.10+\n"
-                    f"2. 或者使用文本文件（.txt, .md）进行测试"
-                )
+                
+                # 检查实际的 Python 版本
+                if sys.version_info < (3, 10):
+                    raise TypeError(
+                        f"处理 {file_extension} 文件需要 Python 3.10 或更高版本。\n"
+                        f"当前使用的是 Python {current_version}。\n"
+                        f"建议：\n"
+                        f"1. 升级到 Python 3.10+\n"
+                        f"2. 或者使用文本文件（.txt, .md）进行测试"
+                    )
+                else:
+                    # 如果版本满足要求但导入失败，说明是依赖问题
+                    raise ImportError(
+                        f"导入 PDF 处理模块失败（当前 Python {current_version}）。\n"
+                        f"错误原因: {str(import_error)}\n"
+                        f"建议：\n"
+                        f"1. 检查是否安装了所有依赖: pip install -r requirements.txt\n"
+                        f"2. 特别检查 magic-pdf 相关依赖是否正确安装\n"
+                        f"3. 查看上方的详细错误信息"
+                    )
             
             # 使用document_to_markdown处理文档
             print(f"[DEBUG] 开始调用 document_to_markdown...")

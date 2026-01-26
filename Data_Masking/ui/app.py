@@ -7,7 +7,9 @@ from typing import Dict, List, Any, Optional
 
 # 导入脱敏相关功能
 import sys
-sys.path.append('/Users/huangweihao/all_in_one_lawchat')
+# 将项目根目录添加到 Python 路径
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+sys.path.insert(0, project_root)
 from Data_Masking.masking import (
     MaskingStrategy, TypeBasedStrategy, ContextAwareStrategy, CustomReplacementStrategy,
     DataMasker, DocumentMasker
@@ -30,6 +32,33 @@ os.makedirs(MAP_FOLDER, exist_ok=True)
 
 # 允许上传的文件类型
 ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'txt', 'md'}
+
+# 加载配置
+def load_app_config():
+    """加载应用配置"""
+    try:
+        # 尝试从远程模型模块加载配置
+        from Data_Masking.remote_ner_model import load_config
+        config = load_config()
+        return config
+    except Exception as e:
+        print(f"[WARNING] 加载配置失败: {e}，使用默认配置")
+        return {
+            'ner_config': {
+                'enable_parallel': True,  # 默认启用并发
+                'num_workers': 4,
+                'max_chunk_size': 450
+            }
+        }
+
+# 加载配置
+app_config = load_app_config()
+ner_config = app_config.get('ner_config', {})
+ENABLE_PARALLEL = ner_config.get('enable_parallel', True)  # 默认启用并发
+NUM_WORKERS = ner_config.get('num_workers', 4)
+MAX_CHUNK_SIZE = ner_config.get('max_chunk_size', 450)
+
+print(f"[INFO] NER配置 - 并发处理: {ENABLE_PARALLEL}, 工作线程数: {NUM_WORKERS}, 最大块大小: {MAX_CHUNK_SIZE}")
 
 # 全局脱敏器实例
 masker = DataMasker(mapping_file=os.path.join(MAP_FOLDER, 'masking_map.pkl'))
@@ -136,13 +165,14 @@ def upload_file():
     # 处理文档
     try:
         print(f"[DEBUG] 开始处理文档: {file_path}")
-        # 执行脱敏处理
+        # 执行脱敏处理，使用配置中的并发参数
         masked_md_content, masked_content_list_path = doc_masker.process_document_file(
             file_path=file_path,
             mask=True,
             output_dir=OUTPUT_FOLDER,
             save_mapping=True,
-            enable_parallel=False
+            enable_parallel=ENABLE_PARALLEL,
+            num_workers=NUM_WORKERS
         )
         print(f"[DEBUG] 文档处理完成")
         
@@ -218,8 +248,12 @@ def unmask_file(filename):
         with open(masked_file_path, 'r', encoding='utf-8') as f:
             masked_content = f.read()
             
-        # 直接使用映射表恢复内容
-        unmasked_content = masker.unmask_text(masked_content)
+        # 直接使用映射表恢复内容，使用配置中的并发参数
+        unmasked_content = masker.unmask_text(
+            masked_content, 
+            num_workers=NUM_WORKERS, 
+            enable_parallel=ENABLE_PARALLEL
+        )
         
         # 获取恢复后的文件路径
         unmasked_md_file_path = os.path.join(OUTPUT_FOLDER, f'{original_name}_unmasked.md')
@@ -227,34 +261,6 @@ def unmask_file(filename):
         # 保存恢复后的内容
         with open(unmasked_md_file_path, 'w', encoding='utf-8') as f:
             f.write(unmasked_content)
-        
-        flash('文档恢复成功')
-        
-        # 重定向到恢复结果页面
-        return redirect(url_for('unmasked_result', filename=os.path.basename(unmasked_md_file_path)))
-        
-        # 查找原始文件
-        original_file = None
-        for ext in ALLOWED_EXTENSIONS:
-            potential_file = os.path.join(UPLOAD_FOLDER, f'{original_name}.{ext}')
-            if os.path.exists(potential_file):
-                original_file = potential_file
-                break
-        
-        if not original_file:
-            return jsonify({'error': f'找不到原始文件: {original_name}.*'}), 404
-        
-        # 执行恢复处理
-        unmasked_md_content, unmasked_content_list_path = doc_masker.process_document_file(
-            file_path=original_file,
-            mask=False,
-            output_dir=OUTPUT_FOLDER,
-            save_mapping=True,
-            enable_parallel=False
-        )
-        
-        # 获取恢复后的文件路径
-        unmasked_md_file_path = os.path.join(OUTPUT_FOLDER, f'{original_name}_unmasked.md')
         
         flash('文档恢复成功')
         
@@ -372,13 +378,14 @@ def api_mask_document():
     print(f"[DEBUG] 文件已保存到: {file_path}")
     
     try:
-        # 执行脱敏处理
+        # 执行脱敏处理，使用配置中的并发参数
         masked_md_content, masked_content_list_path = doc_masker.process_document_file(
             file_path=file_path,
             mask=True,
             output_dir=OUTPUT_FOLDER,
             save_mapping=True,
-            enable_parallel=False
+            enable_parallel=ENABLE_PARALLEL,
+            num_workers=NUM_WORKERS
         )
         
         # 获取输出文件路径
@@ -450,13 +457,14 @@ def api_unmask_document():
         if not original_file:
             return jsonify({'error': f'找不到原始文件: {original_name}.*'}), 404
         
-        # 执行恢复处理
+        # 执行恢复处理，使用配置中的并发参数
         unmasked_md_content, unmasked_content_list_path = doc_masker.process_document_file(
             file_path=original_file,
             mask=False,
             output_dir=OUTPUT_FOLDER,
             save_mapping=True,
-            enable_parallel=False
+            enable_parallel=ENABLE_PARALLEL,
+            num_workers=NUM_WORKERS
         )
         
         # 获取恢复后的文件路径

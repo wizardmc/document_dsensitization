@@ -125,9 +125,12 @@ class ModelDownloadThread(QThread):
 
 
 class ModelManager:
-    """模型管理器，负责检查模型是否存在并提供下载功能"""
+    """模型管理器，负责检查PDF处理模型是否存在并提供下载功能
+    
+    注意：NER实体识别已改为使用远程大模型，无需下载本地NER模型
+    """
 
-    # 模型信息配置（移除了本地NER模型）
+    # 模型信息配置（仅包含PDF处理所需模型）
     MODEL_CONFIGS = {
         "pdf_extract": {
             "model_id": "opendatalab/PDF-Extract-Kit-1.0",
@@ -160,7 +163,7 @@ class ModelManager:
         """检查指定类型的模型是否存在
         
         Args:
-            model_type: 模型类型，如'ner'或'pdf_extract'
+            model_type: 模型类型，如'pdf_extract'或'layoutreader'
             
         Returns:
             Tuple[bool, str]: (是否存在, 模型路径或错误信息)
@@ -188,7 +191,7 @@ class ModelManager:
         """下载指定类型的模型
         
         Args:
-            model_type: 模型类型，如'ner'或'pdf_extract'
+            model_type: 模型类型，如'pdf_extract'或'layoutreader'
             parent: 父窗口，用于显示进度对话框
             
         Returns:
@@ -332,16 +335,6 @@ if __name__ == "__main__":
     layout = QVBoxLayout(central_widget)
     
     manager = get_model_manager()
-    
-    # 检查NER模型
-    check_ner_btn = QPushButton("检查NER模型")
-    check_ner_btn.clicked.connect(lambda: print(manager.check_model_exists("ner")))
-    layout.addWidget(check_ner_btn)
-    
-    # 下载NER模型
-    download_ner_btn = QPushButton("下载NER模型")
-    download_ner_btn.clicked.connect(lambda: manager.download_model("ner", window))
-    layout.addWidget(download_ner_btn)
     
     # 检查PDF模型
     check_pdf_btn = QPushButton("检查PDF模型")

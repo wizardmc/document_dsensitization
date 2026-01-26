@@ -1,20 +1,28 @@
 # 部署说明
 
-本文档详细介绍法律文档脱敏工具的部署和配置方法。
+本文档详细介绍文档脱敏工具的部署和配置方法。
+
+## 架构说明
+
+本工具采用**远程大模型架构**：
+- ✅ **NER实体识别**：使用远程大模型API（OpenAI/vLLM等），无需下载本地NER模型
+- ✅ **PDF处理**：可选下载本地模型（约5GB），用于复杂PDF文档处理
+- ✅ **轻量部署**：核心功能仅需配置API即可使用
 
 ## 系统要求
 
 ### 硬件要求
 
 - **CPU**：建议4核及以上
-- **内存**：建议8GB及以上（NER模型加载需要较大内存）
-- **存储**：至少1GB可用空间
+- **内存**：建议4GB及以上（使用远程模型）
+- **存储**：约5GB可用空间（用于PDF处理模型，可选）
 
 ### 软件要求
 
 - **操作系统**：Windows、macOS或Linux
-- **Python**：3.8及以上版本
+- **Python**：3.10及以上版本
 - **依赖库**：详见requirements.txt
+- **远程模型API**：OpenAI API或vLLM等（必需）
 
 ## 安装步骤
 
@@ -44,13 +52,34 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. 下载NER模型
+### 4. 配置远程模型（必需）
 
-系统首次运行时会自动下载ModelScope NLP RANER 中文命名实体识别模型，也可以通过以下命令手动下载：
+本工具使用远程大模型进行NER实体识别，无需下载本地NER模型。
 
-```bash
-python -m Data_Masking.download_models
+#### 方式一：通过GUI配置（推荐）
+
+1. 启动应用后，点击菜单 `设置` -> `远程模型配置`
+2. 填写API地址、密钥、模型名称等信息
+3. 测试连接并保存
+
+#### 方式二：手动编辑配置文件
+
+复制 `config.example.json` 为 `config.json`，并填写以下信息：
+
+```json
+{
+  "model_config": {
+    "api_base": "http://localhost:8000/v1",
+    "api_key": "your-api-key",
+    "model_name": "qwen2.5-7b"
+  }
+}
 ```
+
+### 5. 下载PDF处理模型（可选）
+
+如需处理复杂PDF文档，可通过GUI下载PDF处理模型（约5GB）：
+- 点击菜单 `帮助` -> `下载PDF处理模型`
 
 ## 配置说明
 

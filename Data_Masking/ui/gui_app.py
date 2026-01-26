@@ -410,7 +410,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         
         # 设置窗口属性
-        self.setWindowTitle("文档脱敏工具 v0.1.0")
+        self.setWindowTitle("文档脱敏工具 v0.2.0 (远程模型版)")
         self.setMinimumSize(900, 600)
         
         # 初始化变量
@@ -578,7 +578,7 @@ class MainWindow(QMainWindow):
         title_label.setStyleSheet("font-size: 24px; font-weight: bold; margin: 20px;")
         
         # 描述
-        desc_label = QLabel("安全处理敏感数据，保护隐私信息")
+        desc_label = QLabel("安全处理敏感数据，保护隐私信息\n使用远程大模型进行智能实体识别")
         desc_label.setAlignment(Qt.AlignCenter)
         desc_label.setStyleSheet("font-size: 16px; margin-bottom: 30px;")
         
@@ -645,7 +645,7 @@ class MainWindow(QMainWindow):
         strategy_group = QGroupBox("脱敏策略")
         strategy_layout = QVBoxLayout()
         
-        strategy_info = QLabel("使用混合上下文感知策略进行脱敏处理")
+        strategy_info = QLabel("使用混合上下文感知策略进行脱敏处理\n实体识别：远程大模型（需配置API）")
         strategy_info.setStyleSheet("font-weight: bold;")
         
         strategy_layout.addWidget(strategy_info)
@@ -893,7 +893,9 @@ class MainWindow(QMainWindow):
         return page
     
     def check_models(self, silent=True):
-        """检查必要的模型是否存在，如果不存在则提示下载
+        """检查PDF处理模型是否存在，如果不存在则提示下载
+        
+        注意：NER实体识别已改用远程大模型，无需检查本地NER模型
         
         Args:
             silent: 是否为静默模式，静默模式下不会弹出任何提示框，只在缺少模型时才弹出下载框

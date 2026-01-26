@@ -378,29 +378,41 @@ def recognize_entities(text, save_to_file=True, output_dir='output',
         all_entities = []
         total_chunks = len(chunks)
 
-        if enable_parallel:
-            print(f"处理文本: 共{total_chunks}个块，使用{num_workers}个工作线程并行处理...")
+        if enable_parallel and num_workers > 1:
+            print(f"处理文本: 共{total_chunks}个块，使用{num_workers}个工作线程并行调用远端模型...")
             if progress_callback:
-                progress_callback(0, total_chunks, "识别敏感实体（调用模型）")
+                progress_callback(0, total_chunks, "识别敏感实体（并发调用模型）")
 
             completed = 0
             with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as executor:
+                # 提交所有任务
                 futures = [executor.submit(process_chunk, data) for data in chunk_data]
+                
+                # 按完成顺序收集结果
                 for future in tqdm.tqdm(concurrent.futures.as_completed(futures),
-                                       total=len(futures), desc="实体识别进度"):
-                    chunk_entities = future.result()
-                    all_entities.extend(chunk_entities)
-                    completed += 1
-                    if progress_callback:
-                        progress_callback(completed, total_chunks, "识别敏感实体（调用模型）")
+                                       total=len(futures), desc="并发识别实体进度"):
+                    try:
+                        chunk_entities = future.result()
+                        all_entities.extend(chunk_entities)
+                        completed += 1
+                        if progress_callback:
+                            progress_callback(completed, total_chunks, "识别敏感实体（并发调用模型）")
+                    except Exception as e:
+                        print(f"处理文本块时出错: {e}")
+                        completed += 1
+                        if progress_callback:
+                            progress_callback(completed, total_chunks, "识别敏感实体（并发调用模型）")
         else:
             print(f"处理文本: 共{total_chunks}个块，使用顺序处理...")
             if progress_callback:
                 progress_callback(0, total_chunks, "识别敏感实体（调用模型）")
 
             for i, data in enumerate(tqdm.tqdm(chunk_data, desc="实体识别进度")):
-                chunk_entities = process_chunk(data)
-                all_entities.extend(chunk_entities)
+                try:
+                    chunk_entities = process_chunk(data)
+                    all_entities.extend(chunk_entities)
+                except Exception as e:
+                    print(f"处理文本块时出错: {e}")
                 if progress_callback:
                     progress_callback(i + 1, total_chunks, "识别敏感实体（调用模型）")
 

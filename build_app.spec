@@ -3,6 +3,11 @@
 PyInstaller 打包配置文件
 用于将文档脱敏工具打包成独立可执行程序
 
+架构说明：
+    - NER实体识别：使用远程大模型API，无需打包本地NER模型
+    - PDF处理：需要用户在首次使用时下载模型（约5GB）
+    - 配置文件：打包默认配置，用户首次运行时需配置API Key
+
 使用方法：
     Windows: pyinstaller build_app.spec
     macOS:   pyinstaller build_app.spec
@@ -33,6 +38,25 @@ datas = [
     # 图标文件
     (os.path.join(project_root, 'pic', 'icon.jpeg'), 'pic'),
 ]
+
+# 收集 magic-pdf 和相关依赖的数据文件
+try:
+    # 尝试收集 ultralytics 的数据文件
+    datas += collect_data_files('ultralytics')
+except Exception:
+    pass
+
+try:
+    # 尝试收集 doclayout_yolo 的数据文件
+    datas += collect_data_files('doclayout_yolo')
+except Exception:
+    pass
+
+try:
+    # 尝试收集 magic_pdf 的数据文件
+    datas += collect_data_files('magic_pdf')
+except Exception:
+    pass
 
 # 过滤掉不存在的数据文件
 datas = [(src, dst) for src, dst in datas if os.path.exists(src)]
@@ -93,27 +117,53 @@ hiddenimports = [
     'magic_pdf.data.data_reader_writer',
     'magic_pdf.data.dataset',
     'magic_pdf.model',
+    'magic_pdf.model.doc_analyze_by_custom_model',
+    'magic_pdf.model.magic_model',
+    'magic_pdf.model.sub_modules',
+    'magic_pdf.model.sub_modules.layout',
+    'magic_pdf.model.sub_modules.layout.doclayout_yolo',
+    'magic_pdf.model.sub_modules.layout.doclayout_yolo.DocLayoutYOLO',
+    'magic_pdf.model.sub_modules.mfd',
+    'magic_pdf.model.sub_modules.mfd.yolov8',
+    'magic_pdf.model.sub_modules.language_detection',
+    'magic_pdf.model.sub_modules.language_detection.yolov11',
     'magic_pdf.config',
     'magic_pdf.utils',
     
-    # YOLO/目标检测依赖
+    # YOLO/目标检测依赖（magic-pdf[full] 的依赖）
+    'doclayout_yolo',
     'ultralytics',
     'ultralytics.nn',
+    'ultralytics.nn.modules',
+    'ultralytics.nn.tasks',
     'ultralytics.utils',
     'ultralytics.engine',
+    'ultralytics.engine.model',
+    'ultralytics.engine.predictor',
+    'ultralytics.models',
+    'ultralytics.models.yolo',
     
     # Word 文档处理
     'docx',
     'docx.document',
     'docx.opc',
+    
+    # 绘图库（某些依赖需要）
+    'matplotlib',
+    'matplotlib.pyplot',
+    'matplotlib.backends',
+    
+    # 数据处理库（某些依赖需要）
+    'pandas',
+    'pandas.core',
+    'pandas.io',
 ]
 
 # 排除不需要的模块（减小包体积）
 excludes = [
     'tkinter',
-    'matplotlib',
+    # 注意：matplotlib 和 pandas 被某些依赖需要，不能排除
     'scipy',
-    'pandas',
     'numpy.distutils',
     'test',
     # 注意：不要排除 unittest，torch 需要 unittest.mock

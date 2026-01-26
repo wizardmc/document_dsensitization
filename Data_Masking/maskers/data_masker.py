@@ -161,8 +161,14 @@ class DataMasker:
         返回:
             str: 脱敏后的文本
         """
-        # 使用NER模型识别实体，根据设置决定是否启用并行处理
-        ner_result = recognize_entities(text, save_to_file=False, num_workers=num_workers if enable_parallel else 1, progress_callback=progress_callback)
+        # 使用NER模型识别实体，启用并行处理以提高远端模型调用速度
+        ner_result = recognize_entities(
+            text, 
+            save_to_file=False, 
+            num_workers=num_workers, 
+            enable_parallel=enable_parallel,
+            progress_callback=progress_callback
+        )
         entities = ner_result.get("output", [])
         
         # 使用正则表达式查找额外的实体
@@ -171,56 +177,37 @@ class DataMasker:
         # 合并实体列表
         all_entities = entities + regex_entities
         
-        # 采用两阶段替换策略，避免位置偏移问题
-        # 第一阶段：生成所有实体的脱敏替换文本和唯一标记
-        entity_replacements = []
-        
-        # 如果实体数量较多且启用了并行处理，使用并行处理生成脱敏替换文本
-        if len(all_entities) > 10 and enable_parallel:
-            # 定义处理单个实体的函数
-            def process_entity(entity):
-                entity_text = entity["span"]
-                entity_type = entity["type"]
-                
-                # 对实体进行脱敏
-                masked_entity = self._mask_entity(entity_text, entity_type)
-                
-                # 生成唯一标记，用于第一阶段替换
-                placeholder = f"__TEMP_PLACEHOLDER_{uuid.uuid4().hex}__"
-                
-                return (entity_text, placeholder, masked_entity)
+        # 按实体在文本中的位置排序，从后往前替换，避免位置偏移
+        # 为每个实体添加位置信息
+        entities_with_position = []
+        for entity in all_entities:
+            entity_text = entity["span"]
+            entity_type = entity["type"]
+            start = entity["start"]
+            end = entity["end"]
             
-            # 并行处理所有实体
-            print(f"处理实体: 共{len(all_entities)}个实体，使用{num_workers}个工作线程并行处理...")
+            # 对实体进行脱敏
+            masked_entity = self._mask_entity(entity_text, entity_type)
             
-            with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as executor:
-                # 使用tqdm显示进度
-                futures = [executor.submit(process_entity, entity) for entity in all_entities]
-                for future in tqdm.tqdm(concurrent.futures.as_completed(futures), total=len(futures), desc="实体脱敏进度"):
-                    entity_replacements.append(future.result())
-        else:
-            # 实体数量较少，直接顺序处理
-            for entity in all_entities:
-                entity_text = entity["span"]
-                entity_type = entity["type"]
-                
-                # 对实体进行脱敏
-                masked_entity = self._mask_entity(entity_text, entity_type)
-                
-                # 生成唯一标记，用于第一阶段替换
-                placeholder = f"__TEMP_PLACEHOLDER_{uuid.uuid4().hex}__"
-                
-                entity_replacements.append((entity_text, placeholder, masked_entity))
+            entities_with_position.append({
+                "start": start,
+                "end": end,
+                "original": entity_text,
+                "masked": masked_entity
+            })
         
-        # 第二阶段：执行替换
-        # 先用唯一标记替换原文本中的实体，避免位置偏移
+        # 按位置从后往前排序（从大到小），这样替换时不会影响前面的位置
+        entities_with_position.sort(key=lambda x: x["start"], reverse=True)
+        
+        # 从后往前执行替换
         masked_text = text
-        for original, placeholder, _ in entity_replacements:
-            masked_text = masked_text.replace(original, placeholder)
-        
-        # 再将唯一标记替换为脱敏后的文本
-        for _, placeholder, masked_entity in entity_replacements:
-            masked_text = masked_text.replace(placeholder, masked_entity)
+        for entity_info in entities_with_position:
+            start = entity_info["start"]
+            end = entity_info["end"]
+            masked_entity = entity_info["masked"]
+            
+            # 使用切片替换，确保只替换指定位置的文本
+            masked_text = masked_text[:start] + masked_entity + masked_text[end:]
         
         # 保存映射表
         if save_mapping:

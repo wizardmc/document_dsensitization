@@ -33,7 +33,30 @@ pip install pyinstaller -i https://mirrors.aliyun.com/pypi/simple/ -q
 echo 正在安装项目依赖...
 pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/ -q
 
+:: 验证依赖
+echo.
+echo ===================================================
+echo 验证依赖安装...
+echo ===================================================
+echo.
+
+python verify_dependencies.py
+
+if %errorlevel% neq 0 (
+    echo.
+    echo [错误] 依赖验证失败！
+    echo 请确保所有必需的依赖都已正确安装
+    echo.
+    echo 修复方法:
+    echo 1. 删除虚拟环境: rmdir /s /q venv
+    echo 2. 重新运行此脚本
+    echo.
+    pause
+    exit /b 1
+)
+
 :: 清理旧的构建文件
+echo.
 echo 正在清理旧的构建文件...
 if exist "build" rmdir /s /q build
 if exist "dist" rmdir /s /q dist

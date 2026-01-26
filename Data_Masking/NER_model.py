@@ -1,3 +1,14 @@
+"""
+NER模型加载器模块
+
+本模块是远程NER模型的包装器，提供统一的接口用于实体识别。
+实际的NER功能由远程大模型API提供，无需下载本地NER模型。
+
+使用方法：
+    from Data_Masking.NER_model import recognize_entities
+    result = recognize_entities(text)
+"""
+
 import os
 import sys
 
@@ -9,7 +20,7 @@ if project_root not in sys.path:
 
 from Data_Masking.remote_ner_model import RemoteNERModel
 
-# NER模型加载器单例类（现在使用远程模型）
+# NER模型加载器单例类（使用远程大模型）
 class NERModelLoader:
     _instance = None
 

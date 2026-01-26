@@ -21,11 +21,15 @@ from Data_Masking.ui.model_manager import get_model_manager
 
 
 class DownloadModelsDialog(QDialog):
-    """模型下载对话框"""
+    """PDF处理模型下载对话框
+    
+    注意：NER实体识别已改为使用远程大模型，无需下载本地NER模型
+    此对话框仅用于下载PDF文档处理所需的模型
+    """
     
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("模型下载")
+        self.setWindowTitle("PDF处理模型下载")
         self.setMinimumSize(500, 400)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowContextHelpButtonHint)
         
@@ -43,12 +47,13 @@ class DownloadModelsDialog(QDialog):
         layout = QVBoxLayout(self)
         
         # 标题
-        title_label = QLabel("可用模型列表")
+        title_label = QLabel("PDF处理模型列表")
         title_label.setStyleSheet("font-size: 16px; font-weight: bold; margin-bottom: 10px;")
         layout.addWidget(title_label)
         
         # 说明
-        desc_label = QLabel("以下是应用程序所需的模型，请选择需要下载的模型。")
+        desc_label = QLabel("以下是PDF文档处理所需的模型，请选择需要下载的模型。\n注意：实体识别功能已改用远程大模型，无需下载本地NER模型。")
+        desc_label.setWordWrap(True)
         layout.addWidget(desc_label)
         
         # 模型列表
