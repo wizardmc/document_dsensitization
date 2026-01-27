@@ -5,57 +5,222 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>脱敏结果 - 数据脱敏工具</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <style>
+        :root {
+            --primary-color: #000000;
+            --primary-dark: #1a1a1a;
+            --secondary-color: #333333;
+            --success-color: #000000;
+            --danger-color: #000000;
+        }
+
         body {
-            padding-top: 2rem;
-            padding-bottom: 2rem;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 2rem 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
         }
-        .result-section {
+
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header-card {
+            background: white;
+            border-radius: 4px;
+            padding: 2rem;
             margin-bottom: 2rem;
-            padding: 1.5rem;
-            border-radius: 0.5rem;
-            background-color: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            position: relative;
         }
+
+        .header-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #000000;
+        }
+
+        .header-card h1 {
+            color: #000000;
+            font-weight: 600;
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .header-card .lead {
+            color: #666666;
+            margin-bottom: 0;
+        }
+
+        .result-section {
+            background: white;
+            border-radius: 4px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #e0e0e0;
+            transition: border-color 0.2s ease;
+        }
+
+        .result-section:hover {
+            border-color: #000000;
+        }
+
+        .result-section h3 {
+            color: #000000;
+            font-weight: 600;
+            font-size: 1.3rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .result-section h3 i {
+            color: #000000;
+        }
+
         .entity-badge {
             display: inline-block;
             margin: 0.2rem;
-            padding: 0.3rem 0.6rem;
-            border-radius: 0.25rem;
+            padding: 0.4rem 0.8rem;
+            border-radius: 3px;
             font-size: 0.875rem;
-            font-weight: 600;
+            font-weight: 500;
+            border: 1px solid #e0e0e0;
         }
-        .entity-PER { background-color: #ffcccb; }
-        .entity-ORG { background-color: #c2f0c2; }
-        .entity-LOC, .entity-GPE { background-color: #c2e0ff; }
-        .entity-PHONE { background-color: #ffffcc; }
-        .entity-ID { background-color: #e6ccff; }
-        .entity-BANK { background-color: #ffd8b1; }
-        .entity-EMAIL { background-color: #d9d9d9; }
-        .entity-IP { background-color: #b1e8ff; }
-        .entity-DATE, .entity-TIME { background-color: #c2f0f0; }
-        .entity-MONEY { background-color: #ffc2e0; }
-        .entity-DEFAULT { background-color: #e6e6e6; }
+
+        .entity-PER { background: #f5f5f5; color: #000000; }
+        .entity-ORG { background: #e8e8e8; color: #000000; }
+        .entity-LOC, .entity-GPE { background: #f5f5f5; color: #000000; }
+        .entity-PHONE { background: #e8e8e8; color: #000000; }
+        .entity-ID { background: #f5f5f5; color: #000000; }
+        .entity-BANK { background: #e8e8e8; color: #000000; }
+        .entity-EMAIL { background: #f5f5f5; color: #000000; }
+        .entity-IP { background: #e8e8e8; color: #000000; }
+        .entity-DATE, .entity-TIME { background: #f5f5f5; color: #000000; }
+        .entity-MONEY { background: #e8e8e8; color: #000000; }
+        .entity-DEFAULT { background: #f5f5f5; color: #000000; }
+
         pre {
             white-space: pre-wrap;
             word-wrap: break-word;
-            background-color: #f5f5f5;
-            padding: 1rem;
-            border-radius: 0.5rem;
-            max-height: 500px;
+            background: #fafafa;
+            padding: 1.5rem;
+            border-radius: 3px;
+            max-height: 600px;
             overflow-y: auto;
+            border: 1px solid #e0e0e0;
+            font-family: 'Courier New', Monaco, monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #333333;
+        }
+
+        pre::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        pre::-webkit-scrollbar-track {
+            background: #f5f5f5;
+        }
+
+        pre::-webkit-scrollbar-thumb {
+            background: #cccccc;
+        }
+
+        pre::-webkit-scrollbar-thumb:hover {
+            background: #999999;
+        }
+
+        .table {
+            margin-bottom: 0;
+        }
+
+        .table thead {
+            background: #000000;
+            color: white;
+        }
+
+        .table thead th {
+            border: none;
+            padding: 1rem;
+            font-weight: 500;
+        }
+
+        .table tbody tr {
+            transition: background-color 0.2s ease;
+        }
+
+        .table tbody tr:hover {
+            background-color: #fafafa;
+        }
+
+        .btn {
+            border-radius: 3px;
+            padding: 0.75rem 1.5rem;
+            font-weight: 500;
+            transition: background-color 0.2s ease;
+            border: none;
+        }
+
+        .btn-primary {
+            background: #000000;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #333333;
+        }
+
+        .btn-secondary {
+            background: #666666;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #808080;
+        }
+
+        .btn-outline-primary {
+            border: 1px solid #000000;
+            color: #000000;
+            background: white;
+        }
+
+        .btn-outline-primary:hover {
+            background: #000000;
+            color: white;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 768px) {
+            .action-buttons {
+                flex-direction: column;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header class="mb-5 text-center">
-            <h1>法律文档脱敏结果</h1>
-            <p class="lead">文档已成功脱敏，可以安全地用于云端LLM服务</p>
-        </header>
+    <div class="container main-container">
+        <div class="header-card">
+            <h1>文档脱敏完成</h1>
+            <p class="lead">文档已成功脱敏，可以安全地用于云端LLM服务或数据分析</p>
+        </div>
 
         {% with messages = get_flashed_messages() %}
             {% if messages %}
-                <div class="alert alert-info">
+                <div class="alert alert-info" style="border-radius: 3px; border: 1px solid #e0e0e0; background: #f5f5f5; color: #333333;">
                     <ul class="mb-0">
                         {% for message in messages %}
                             <li>{{ message }}</li>
@@ -65,56 +230,58 @@
             {% endif %}
         {% endwith %}
 
-        <div class="row mb-4">
-            <div class="col-md-12">
-                <div class="d-flex justify-content-between align-items-center">
-                    <h2>脱敏文档: {{ filename }}</h2>
-                    <div>
-                        <a href="{{ url_for('download_file', filename=filename) }}" class="btn btn-primary me-2">
-                            <i class="bi bi-download"></i> 下载脱敏文档
-                        </a>
-                        <form action="{{ url_for('unmask_file', filename=filename) }}" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-secondary">
-                                <i class="bi bi-arrow-counterclockwise"></i> 恢复原始文档
-                            </button>
-                        </form>
-                    </div>
+        <div class="result-section">
+            <div class="d-flex justify-content-between align-items-center flex-wrap">
+                <h2 style="color: #000000; font-weight: 600; margin: 0;">{{ filename }}</h2>
+                <div class="action-buttons">
+                    <a href="{{ url_for('download_file', filename=filename) }}" class="btn btn-primary">
+                        下载脱敏文档
+                    </a>
+                    <form action="{{ url_for('unmask_file', filename=filename) }}" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-secondary">
+                            恢复原始文档
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
 
         <div class="row">
-            <div class="col-md-8">
+            <div class="col-lg-8">
                 <div class="result-section">
                     <h3>脱敏后的文档内容</h3>
                     <pre>{{ masked_content }}</pre>
                 </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-lg-4">
                 <div class="result-section">
                     <h3>脱敏实体信息</h3>
                     <div class="entity-list">
                         {% if masked_entities %}
-                            <table class="table table-striped table-hover">
-                                <thead>
-                                    <tr>
-                                        <th>脱敏标识</th>
-                                        <th>实体类型</th>
-                                        <th>原始值</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for masked_id, (original_text, entity_type) in masked_entities.items() %}
+                            <div style="max-height: 600px; overflow-y: auto;">
+                                <table class="table table-hover">
+                                    <thead>
                                         <tr>
-                                            <td><code>{{ masked_id }}</code></td>
-                                            <td><span class="entity-badge entity-{{ entity_type }}">{{ entity_type }}</span></td>
-                                            <td>{{ original_text }}</td>
+                                            <th>脱敏标识</th>
+                                            <th>类型</th>
+                                            <th>原始值</th>
                                         </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        {% for masked_id, (original_text, entity_type) in masked_entities.items() %}
+                                            <tr>
+                                                <td><code style="background: #f1f5f9; padding: 0.25rem 0.5rem; border-radius: 5px; font-size: 0.85rem;">{{ masked_id }}</code></td>
+                                                <td><span class="entity-badge entity-{{ entity_type }}">{{ entity_type }}</span></td>
+                                                <td style="word-break: break-all;">{{ original_text }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
                         {% else %}
-                            <div class="alert alert-info">没有找到需要脱敏的实体</div>
+                            <div class="alert alert-info" style="border-radius: 3px; border: 1px solid #e0e0e0; background: #f5f5f5;">
+                                没有找到需要脱敏的实体
+                            </div>
                         {% endif %}
                     </div>
                 </div>
@@ -123,8 +290,8 @@
 
         <div class="row mt-4">
             <div class="col-md-12 text-center">
-                <a href="{{ url_for('index') }}" class="btn btn-outline-primary">
-                    <i class="bi bi-arrow-left"></i> 返回首页
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-lg">
+                    返回首页
                 </a>
             </div>
         </div>

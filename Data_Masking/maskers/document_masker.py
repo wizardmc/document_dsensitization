@@ -29,8 +29,11 @@ class DocumentMasker:
         返回:
             List[Dict[str, Any]]: 脱敏后的文档内容列表
         """
-        # 第一遍扫描：收集所有实体并建立映射关系
-        print("第一遍扫描：收集所有实体并建立映射关系...")
+        import time
+        
+        # ===== 子阶段2.1: 文本合并 =====
+        merge_start_time = time.time()
+        print("  [2.1] 合并文档内容...")
         total_items = len(content_list)
         
         if progress_callback:
@@ -46,6 +49,13 @@ class DocumentMasker:
             if progress_callback:
                 progress_callback(i + 1, total_items, "扫描文档实体")
         
+        merge_elapsed = time.time() - merge_start_time
+        print(f"  [2.1完成] 文本合并耗时: {merge_elapsed:.2f}秒 | 总字符数: {len(all_text):,}")
+        
+        # ===== 子阶段2.2: 实体识别（NER模型） =====
+        ner_start_time = time.time()
+        print(f"  [2.2] 实体识别（NER模型）...")
+        
         # 对合并后的文本进行一次扫描，建立映射关系
         if all_text:
             if progress_callback:
@@ -53,43 +63,60 @@ class DocumentMasker:
             # 传递进度回调给mask_text，以便在NER模型处理时更新进度
             self.masker.mask_text(all_text, save_mapping=False, progress_callback=progress_callback)
         
-        # 第二遍：使用已建立的映射关系进行实际替换
-        print("第二遍：使用已建立的映射关系进行实际替换...")
+        ner_elapsed = time.time() - ner_start_time
+        entity_count = len(self.masker.mapping)
+        print(f"  [2.2完成] 实体识别耗时: {ner_elapsed:.2f}秒 | 识别实体数: {entity_count}")
+        
+        # ===== 子阶段3: 脱敏替换 =====
+        replace_start_time = time.time()
+        print(f"  [3] 执行脱敏替换...")
         if progress_callback:
             progress_callback(0, total_items, "执行脱敏替换")
         
         # 决定并发策略：
-        # 1. 如果内容项数量较多（>5），在内容项级别并发，每个内容项内部顺序处理
-        # 2. 如果内容项数量较少（<=5），顺序处理内容项，但每个内容项内部可以并发处理文本块
+        # 1. 如果内容项数量较多（>5），在内容项级别并发
+        # 2. 如果内容项数量较少（<=5），顺序处理内容项
+        # 注意：此阶段只是替换已识别的实体，不再调用NER模型，所以可以充分利用并发
         if len(content_list) > 5 and enable_parallel and num_workers > 1:
             # 策略1：内容项级别并发
             # 定义处理单个内容项的函数
             def process_item(item):
                 masked_item = item.copy()
                 
-                # 对文本内容进行脱敏（内部不再并发，避免过度并发）
+                # 对文本内容进行脱敏替换（只是字符串替换，启用并发处理实体）
                 if "text" in item and item["text"]:
-                    masked_item["text"] = self.masker.mask_text(item["text"], save_mapping=False, num_workers=1, enable_parallel=False)
+                    # 传递并发参数，让 mask_text 内部可以并发处理实体脱敏
+                    masked_item["text"] = self.masker.mask_text(
+                        item["text"], 
+                        save_mapping=False, 
+                        num_workers=max(2, num_workers // 2),  # 使用一半的线程数
+                        enable_parallel=enable_parallel
+                    )
                 
                 # 处理其他可能包含文本的字段
                 if "title" in item and item["title"]:
-                    masked_item["title"] = self.masker.mask_text(item["title"], save_mapping=False, num_workers=1, enable_parallel=False)
+                    masked_item["title"] = self.masker.mask_text(
+                        item["title"], 
+                        save_mapping=False, 
+                        num_workers=max(2, num_workers // 2),
+                        enable_parallel=enable_parallel
+                    )
                 
                 return masked_item
             
             # 并行处理所有内容项
             masked_content_list = []
-            print(f"处理文档内容: 共{len(content_list)}个内容项，使用{num_workers}个工作线程在内容项级别并行处理...")
+            print(f"    策略: 内容项级别并发（{num_workers}个工作线程）")
             
             with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as executor:
                 # 使用tqdm显示进度
                 futures = [executor.submit(process_item, item) for item in content_list]
-                for future in tqdm.tqdm(concurrent.futures.as_completed(futures), total=len(futures), desc="内容项脱敏进度"):
+                for future in tqdm.tqdm(concurrent.futures.as_completed(futures), total=len(futures), desc="    脱敏替换进度"):
                     masked_content_list.append(future.result())
         else:
-            # 策略2：顺序处理内容项，但每个内容项内部可以并发处理文本块
+            # 策略2：顺序处理内容项，内部并发处理实体脱敏
             masked_content_list = []
-            print(f"处理文档内容: 共{len(content_list)}个内容项，顺序处理内容项，内部并发处理文本块...")
+            print(f"    策略: 顺序处理内容项，内部并发处理实体脱敏")
             for i, item in enumerate(content_list):
                 masked_item = item.copy()
                 
@@ -97,7 +124,7 @@ class DocumentMasker:
                 if progress_callback:
                     progress_callback(i + 1, total_items, "脱敏处理中")
                 
-                # 对文本内容进行脱敏（内部可以并发处理文本块）
+                # 对文本内容进行脱敏（内部可以并发处理实体脱敏）
                 if "text" in item and item["text"]:
                     masked_item["text"] = self.masker.mask_text(
                         item["text"], 
@@ -117,9 +144,15 @@ class DocumentMasker:
                 
                 masked_content_list.append(masked_item)
         
+        replace_elapsed = time.time() - replace_start_time
+        print(f"  [3完成] 脱敏替换耗时: {replace_elapsed:.2f}秒")
+        
         # 保存映射表
         if save_mapping:
+            save_start_time = time.time()
             self.masker._save_mapping()
+            save_elapsed = time.time() - save_start_time
+            print(f"  [映射表保存] 耗时: {save_elapsed:.2f}秒")
         
         return masked_content_list
     
@@ -357,6 +390,11 @@ class DocumentMasker:
         返回:
             Tuple[str, str]: (处理后的Markdown内容, 内容列表文件路径)
         """
+        import time
+        
+        # 记录总体开始时间
+        total_start_time = time.time()
+        
         # 确保输出目录存在
         os.makedirs(output_dir, exist_ok=True)
         
@@ -375,14 +413,19 @@ class DocumentMasker:
         file_extension = file_extension[1:].lower() if file_extension else ""
         
         # 根据文件类型选择不同的处理方式
-        print(f"[DEBUG] process_document_file 被调用")
-        print(f"[DEBUG] 文件路径: {file_path}")
-        print(f"[DEBUG] 文件扩展名: {file_extension}")
-        print(f"[DEBUG] 脱敏模式: {mask}")
+        print(f"\n{'='*60}")
+        print(f"[INFO] 开始处理文件: {os.path.basename(file_path)}")
+        print(f"[INFO] 文件类型: {file_extension.upper()}")
+        print(f"[INFO] 操作模式: {'脱敏' if mask else '恢复'}")
+        print(f"[INFO] 并发处理: {'启用' if enable_parallel else '禁用'} (工作线程: {num_workers})")
+        print(f"{'='*60}\n")
+        
+        # ========== 阶段1: 文件读取与转换 ==========
+        read_start_time = time.time()
+        print(f"[阶段1/4] 文件读取与转换...")
         
         # 对于简单的文本文件，直接读取内容，避免导入magic_pdf
         if file_extension in ['txt', 'md']:
-            print(f"[DEBUG] 检测到文本文件，使用简单读取方式")
             try:
                 # 尝试多种编码读取文本文件
                 text_content = None
@@ -390,48 +433,37 @@ class DocumentMasker:
                 
                 for encoding in encodings:
                     try:
-                        print(f"[DEBUG] 尝试使用 {encoding} 编码读取文件")
                         with open(file_path, 'r', encoding=encoding) as f:
                             text_content = f.read()
-                        print(f"[DEBUG] 使用 {encoding} 编码成功读取文件")
                         break
                     except UnicodeDecodeError:
                         continue
                 
                 # 如果所有编码都失败，使用二进制模式读取
                 if text_content is None:
-                    print(f"[DEBUG] 所有文本编码都失败，尝试二进制模式读取")
                     with open(file_path, 'rb') as f:
                         binary_content = f.read()
                     # 使用 errors='replace' 替换无法解码的字符
                     text_content = binary_content.decode('utf-8', errors='replace')
-                    print(f"[DEBUG] 二进制模式读取成功，使用replace策略处理编码问题")
                 
                 # 构造简单的content_list格式
                 content_list = [{"type": "text", "text": text_content}]
                 md_content = text_content
-                print(f"[DEBUG] 文本文件读取成功，内容长度: {len(text_content)}")
             except Exception as read_error:
-                print(f"[ERROR] 读取文本文件失败!")
-                print(f"[ERROR] 错误类型: {type(read_error).__name__}")
-                print(f"[ERROR] 错误信息: {str(read_error)}")
+                print(f"[ERROR] 读取文本文件失败: {str(read_error)}")
                 import traceback
                 traceback.print_exc()
                 raise
         else:
             # 对于PDF、Word等复杂文档，使用document_to_markdown
-            print(f"[DEBUG] 检测到复杂文档，准备导入 document_to_markdown...")
             try:
                 from doc_preprocess.pdf2md import document_to_markdown
-                print(f"[DEBUG] document_to_markdown 导入成功")
             except Exception as import_error:
                 import sys
                 current_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
                 print(f"[ERROR] 导入 document_to_markdown 失败!")
                 print(f"[ERROR] 当前 Python 版本: {current_version}")
-                print(f"[ERROR] 错误类型: {type(import_error).__name__}")
                 print(f"[ERROR] 错误信息: {str(import_error)}")
-                print(f"[ERROR] 提示: PDF/Word文档处理需要Python 3.10+")
                 import traceback
                 traceback.print_exc()
                 
@@ -456,24 +488,35 @@ class DocumentMasker:
                     )
             
             # 使用document_to_markdown处理文档
-            print(f"[DEBUG] 开始调用 document_to_markdown...")
             try:
                 md_content, content_list = document_to_markdown(file_path)
-                print(f"[DEBUG] document_to_markdown 调用成功")
-                print(f"[DEBUG] 获得 {len(content_list) if content_list else 0} 个内容项")
             except Exception as convert_error:
-                print(f"[ERROR] document_to_markdown 调用失败!")
-                print(f"[ERROR] 错误类型: {type(convert_error).__name__}")
-                print(f"[ERROR] 错误信息: {str(convert_error)}")
+                print(f"[ERROR] document_to_markdown 调用失败: {str(convert_error)}")
                 import traceback
                 traceback.print_exc()
                 raise
         
+        read_elapsed = time.time() - read_start_time
+        content_size = len(md_content) if md_content else 0
+        print(f"[阶段1完成] 耗时: {read_elapsed:.2f}秒 | 内容大小: {content_size:,}字符 | 内容项: {len(content_list)}")
+        print()
+        
         # 根据操作类型进行脱敏或恢复处理
         if mask:
-            # 脱敏处理
+            # ========== 阶段2-3: 脱敏处理（包含实体识别和脱敏替换）==========
+            mask_start_time = time.time()
+            print(f"[阶段2-3/4] 脱敏处理（实体识别 + 脱敏替换）...")
+            
             processed_content_list = self.mask_document(content_list, save_mapping, num_workers, enable_parallel, progress_callback)
+            
+            mask_elapsed = time.time() - mask_start_time
+            print(f"[阶段2-3完成] 脱敏处理总耗时: {mask_elapsed:.2f}秒")
+            print()
+            
             # 将脱敏后的内容转换为Markdown格式
+            convert_start_time = time.time()
+            print(f"[阶段4/4] 生成输出文件...")
+            
             md_content = ""
             total_items = len(processed_content_list)
             for i, item in enumerate(processed_content_list):
@@ -484,7 +527,10 @@ class DocumentMasker:
                 else:
                     md_content += f"{item.get('text', '')}\n\n"
         else:
-            # 恢复处理
+            # ========== 恢复处理 ==========
+            unmask_start_time = time.time()
+            print(f"[阶段2-3/4] 恢复处理...")
+            
             # 先读取脱敏后的内容列表文件
             masked_content_list_path = os.path.join(output_dir, f"{file_name}_masked_content_list.json")
             if os.path.exists(masked_content_list_path):
@@ -496,7 +542,14 @@ class DocumentMasker:
                 # 如果找不到脱敏后的内容列表文件，直接处理原始内容
                 processed_content_list = self.unmask_document(content_list, num_workers, enable_parallel)
             
+            unmask_elapsed = time.time() - unmask_start_time
+            print(f"[阶段2-3完成] 恢复处理耗时: {unmask_elapsed:.2f}秒")
+            print()
+            
             # 将恢复后的内容转换为Markdown格式
+            convert_start_time = time.time()
+            print(f"[阶段4/4] 生成输出文件...")
+            
             md_content = ""
             for item in processed_content_list:
                 if item.get("type") == "title":
@@ -511,5 +564,17 @@ class DocumentMasker:
         # 保存处理后的内容列表
         with open(content_list_output_path, 'w', encoding='utf-8') as f:
             json.dump(processed_content_list, f, ensure_ascii=False, indent=2)
+        
+        convert_elapsed = time.time() - convert_start_time
+        print(f"[阶段4完成] 文件保存耗时: {convert_elapsed:.2f}秒")
+        print()
+        
+        # 总结
+        total_elapsed = time.time() - total_start_time
+        print(f"{'='*60}")
+        print(f"[完成] 文件处理完成: {os.path.basename(file_path)}")
+        print(f"[总耗时] {total_elapsed:.2f}秒")
+        print(f"[输出文件] {os.path.basename(md_output_path)}")
+        print(f"{'='*60}\n")
         
         return md_content, content_list_output_path

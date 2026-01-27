@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批量脱敏结果 - 数据脱敏工具</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #000000;
+            --secondary-color: #333333;
+            --success-color: #000000;
+            --danger-color: #000000;
+        }
+
+        body {
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 2rem 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header-card {
+            background: white;
+            border-radius: 4px;
+            padding: 2.5rem;
+            margin-bottom: 2rem;
+            border: 1px solid #e0e0e0;
+            text-align: center;
+            position: relative;
+        }
+
+        .header-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #000000;
+        }
+
+        .header-card h1 {
+            color: #000000;
+            font-weight: 600;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .header-card .lead {
+            color: #666666;
+            font-size: 1.1rem;
+        }
+
+        .stats-card {
+            background: #000000;
+            color: white;
+            padding: 3rem 2rem;
+            border-radius: 4px;
+            margin-bottom: 2rem;
+        }
+
+        .stats-item {
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .stats-number {
+            font-size: 3rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .stats-label {
+            font-size: 1rem;
+            font-weight: 400;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .result-section {
+            background: white;
+            border-radius: 4px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            border: 1px solid #e0e0e0;
+        }
+
+        .result-section h3 {
+            color: #000000;
+            font-weight: 600;
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .result-section h3 i {
+            color: #000000;
+        }
+
+        .file-card {
+            margin-bottom: 1rem;
+            border-radius: 3px;
+            transition: border-color 0.2s ease;
+            border: 1px solid #e0e0e0;
+        }
+
+        .file-card:hover {
+            border-color: #000000;
+        }
+
+        .success-card {
+            border-left: 3px solid #000000;
+            background: white;
+        }
+
+        .error-card {
+            border-left: 3px solid #666666;
+            background: white;
+        }
+
+        .badge {
+            padding: 0.4rem 0.8rem;
+            border-radius: 3px;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .bg-success {
+            background: #000000 !important;
+            color: white;
+        }
+
+        .bg-danger {
+            background: #666666 !important;
+            color: white;
+        }
+
+        .btn {
+            border-radius: 3px;
+            padding: 0.75rem 1.5rem;
+            font-weight: 500;
+            transition: background-color 0.2s ease;
+            border: none;
+        }
+
+        .btn-primary {
+            background: #000000;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #333333;
+        }
+
+        .btn-success {
+            background: #000000;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #333333;
+        }
+
+        .btn-outline-primary {
+            border: 1px solid #000000;
+            color: #000000;
+            background: white;
+        }
+
+        .btn-outline-primary:hover {
+            background: #000000;
+            color: white;
+        }
+
+        .card-title {
+            font-weight: 600;
+            color: #000000;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-text {
+            color: #666666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container main-container">
+        <div class="header-card">
+            <h1>批量脱敏处理完成</h1>
+            <p class="lead">所有文档已完成批量脱敏处理</p>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="alert alert-info">
+                    <ul class="mb-0">
+                        {% for message in messages %}
+                            <li>{{ message }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- 统计信息 -->
+        <div class="stats-card">
+            <div class="row">
+                <div class="col-md-3 stats-item">
+                    <div class="stats-number">{{ results|length }}</div>
+                    <div class="stats-label">总文件数</div>
+                </div>
+                <div class="col-md-3 stats-item">
+                    <div class="stats-number">{{ success_count }}</div>
+                    <div class="stats-label">成功处理</div>
+                </div>
+                <div class="col-md-3 stats-item">
+                    <div class="stats-number">{{ error_count }}</div>
+                    <div class="stats-label">处理失败</div>
+                </div>
+                <div class="col-md-3 stats-item">
+                    <div class="stats-number">{{ wall_time|default(total_time)|default(0)|round(1) }}s</div>
+                    <div class="stats-label">实际耗时</div>
+                </div>
+            </div>
+            {% if avg_time or wall_time %}
+            <div class="row mt-3">
+                <div class="col-12 text-center">
+                    {% if avg_time %}
+                    <small style="opacity: 0.8;">平均处理时间: {{ avg_time|round(2) }}秒/文件</small>
+                    {% endif %}
+                    {% if wall_time and total_time and wall_time < total_time %}
+                    <small style="opacity: 0.8; margin-left: 1rem;">| 累计处理时间: {{ total_time|round(2) }}秒 | 加速比: {{ (total_time / wall_time)|round(2) }}x</small>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 处理结果列表 -->
+        <div class="result-section">
+            <h3>处理详情</h3>
+            
+            {% for result in results %}
+            <div class="card file-card {% if result.success %}success-card{% else %}error-card{% endif %}">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5 class="card-title">
+                                {% if result.success %}
+                                    <span class="badge bg-success">成功</span>
+                                {% else %}
+                                    <span class="badge bg-danger">失败</span>
+                                {% endif %}
+                                {{ result.original_filename }}
+                                {% if result.processing_time %}
+                                    <span class="badge" style="background: #f0f0f0; color: #666; font-size: 0.8rem;">{{ result.processing_time }}s</span>
+                                {% endif %}
+                            </h5>
+                            {% if result.success %}
+                                <p class="card-text text-muted mb-0">
+                                    <small>输出文件: <strong>{{ result.masked_filename }}</strong></small>
+                                </p>
+                            {% else %}
+                                <p class="card-text mb-0" style="color: #666666;">
+                                    <small>错误: {{ result.error }}</small>
+                                </p>
+                            {% endif %}
+                        </div>
+                        <div class="col-lg-5 text-end mt-3 mt-lg-0">
+                            {% if result.success %}
+                                <a href="{{ url_for('result', filename=result.masked_filename) }}" class="btn btn-primary btn-sm me-2">
+                                    查看结果
+                                </a>
+                                <a href="{{ url_for('download_file', filename=result.masked_filename) }}" class="btn btn-success btn-sm">
+                                    下载
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- 批量操作 -->
+        <div class="result-section">
+            <h3>批量操作</h3>
+            <div class="d-grid gap-3 d-md-flex justify-content-center">
+                <a href="{{ url_for('batch_download_all', batch_id=batch_id) }}" class="btn btn-success btn-lg">
+                    下载所有成功文件（ZIP）
+                </a>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-lg">
+                    返回首页
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

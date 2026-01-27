@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Data_Masking 包初始化文件
 
 # 导入NER模型相关功能

@@ -79,7 +79,7 @@
 
 ## 🌐 远程模型配置（必需）
 
-本工具使用远程AI模型进行实体识别，无需下载大型本地NER模型：
+本工具使用远程AI模型进行实体识别和OCR识别，无需下载大型本地模型：
 
 ### 支持的模型类型
 - **OpenAI API**（官方或兼容接口）
@@ -97,6 +97,30 @@
 
 详细配置教程请查看：[远程模型配置说明](REMOTE_MODEL_CONFIG.md)
 
+### OCR模型配置
+
+本工具支持为OCR识别单独配置远程模型（如视觉模型），编辑 `config.json` 添加 `ocr_model_config` 部分：
+
+```json
+{
+  "ocr_model_config": {
+    "model_type": "remote",
+    "api_type": "openai",
+    "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "api_key": "your-api-key-here",
+    "model_name": "qwen-vl-max",  // 视觉模型
+    "temperature": 0.1,
+    "max_tokens": 4096,
+    "timeout": 120
+  }
+}
+```
+
+**说明**：
+- 如果配置了 `ocr_model_config`，OCR识别将使用该配置
+- 如果未配置 `ocr_model_config`，OCR识别将使用通用的 `model_config`
+- OCR识别推荐使用视觉模型（如 `qwen-vl-max`、`gpt-4-vision` 等）
+
 ### vLLM 快速部署示例
 ```bash
 # 安装vLLM
@@ -111,24 +135,36 @@ python -m vllm.entrypoints.openai.api_server \
 
 ## ⚡ 并发处理配置
 
-本工具支持多线程并发调用远程模型，显著提升处理速度。
+本工具支持多线程并发处理，包括**实体识别并发**、**脱敏替换并发**和**OCR识别并发**，显著提升处理速度。
+
+### 并发优化
+
+1. **实体识别并发**: 多个文本块同时调用远程NER模型
+2. **脱敏替换并发**: 多个实体同时进行脱敏计算（实体数>20时自动启用）
+3. **文档级别并发**: 多个内容项同时处理
+4. **OCR识别并发**: 多个PDF页面同时进行OCR识别
 
 ### 性能提升
 
 - **顺序处理**：约 20-30 秒（处理 1800 字符文本）
 - **并发处理**：约 6-10 秒（使用 4 个工作线程）
-- **加速比**：2-3 倍
+- **加速比**：2-3 倍（实体识别） + 15-30%（脱敏替换）
 
 ### 配置方法
 
-编辑 `config.json` 文件中的 `ner_config` 部分：
+编辑 `config.json` 文件中的 `ner_config` 和 `ocr_config` 部分：
 
 ```json
 {
   "ner_config": {
-    "enable_parallel": true,    // 启用并发处理
+    "enable_parallel": true,    // 启用实体识别并发处理
     "num_workers": 4,           // 工作线程数（推荐 4-8）
     "max_chunk_size": 450       // 文本分块大小
+  },
+  "ocr_config": {
+    "enable_parallel": true,    // 启用OCR并发处理
+    "num_workers": 4,           // OCR工作线程数（推荐 4-8）
+    "auto_detect_pdf_type": true // 自动检测PDF类型
   }
 }
 ```
@@ -144,16 +180,9 @@ python -m vllm.entrypoints.openai.api_server \
 1. **API限流**：注意API服务商的并发请求限制
 2. **内存使用**：并发处理会增加内存使用（每线程约 10-50 MB）
 3. **网络延迟**：实际加速比受网络延迟影响
+4. **实体数量**：脱敏替换并发在实体数>20时自动启用
 
-详细说明请查看：[并发处理优化说明](并发处理优化说明.md)
-
-### 测试并发功能
-
-运行测试脚本验证并发处理效果：
-
-```bash
-python test_parallel_masking.py
-```
+详细说明请查看：[脱敏替换并发优化说明](脱敏替换并发优化说明.md)
 
 ## 🎯 架构说明
 

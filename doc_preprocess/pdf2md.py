@@ -118,6 +118,8 @@ def pdf_to_markdown_with_ocr(pdf_file_path, doc=None, enable_parallel=None, num_
             "请确保已正确配置远程模型。"
         )
     
+    import time
+    
     # 如果没有传入doc对象，则打开PDF
     should_close = False
     if doc is None:
@@ -125,29 +127,41 @@ def pdf_to_markdown_with_ocr(pdf_file_path, doc=None, enable_parallel=None, num_
         should_close = True
     
     total_pages = len(doc)
-    print(f"[OCR] 开始使用远程模型进行OCR识别，共 {total_pages} 页")
+    ocr_total_start = time.time()
+    print(f"\n[OCR] 开始使用远程模型进行OCR识别")
+    print(f"[OCR] 总页数: {total_pages} 页")
     
     # 加载配置
     try:
         config = load_config()
-        model_config = config.get('model_config', {})
         ocr_config = config.get('ocr_config', {})
         
-        api_base = model_config.get('api_base', 'http://localhost:8000/v1')
-        api_key = model_config.get('api_key', 'dummy-key')
-        model_name = model_config.get('model_name',)
-        timeout = model_config.get('timeout', 120)
+        # 优先使用ocr_model_config，如果不存在则使用model_config
+        ocr_model_config = config.get('ocr_model_config')
+        if ocr_model_config:
+            print(f"[OCR] 使用独立的OCR模型配置")
+            api_base = ocr_model_config.get('api_base', 'http://localhost:8000/v1')
+            api_key = ocr_model_config.get('api_key', 'dummy-key')
+            model_name = ocr_model_config.get('model_name', 'qwen-vl-max')
+            timeout = ocr_model_config.get('timeout', 120)
+        else:
+            print(f"[OCR] 使用通用模型配置")
+            model_config = config.get('model_config', {})
+            api_base = model_config.get('api_base', 'http://localhost:8000/v1')
+            api_key = model_config.get('api_key', 'dummy-key')
+            model_name = model_config.get('model_name', 'qwen-vl-max')
+            timeout = model_config.get('timeout', 120)
+            
+            # 如果配置的是文本模型，尝试切换到视觉模型
+            if 'qwen' in model_name.lower() and 'vl' not in model_name.lower():
+                model_name = 'qwen-vl-max'
+                print(f"[OCR] 检测到文本模型，自动切换到视觉模型: {model_name}")
         
         # 从配置文件读取并发设置（如果未指定）
         if enable_parallel is None:
             enable_parallel = ocr_config.get('enable_parallel', True)
         if num_workers is None:
             num_workers = ocr_config.get('num_workers', 4)
-        
-        # 如果配置的是文本模型，尝试切换到视觉模型
-        if 'qwen' in model_name.lower() and 'vl' not in model_name.lower():
-            model_name = 'qwen-vl-max'
-            print(f"[OCR] 检测到文本模型，自动切换到视觉模型: {model_name}")
         
         print(f"[OCR] 远程模型初始化成功")
         print(f"[OCR] API地址: {api_base}")
@@ -162,7 +176,8 @@ def pdf_to_markdown_with_ocr(pdf_file_path, doc=None, enable_parallel=None, num_
         raise
     
     # 第一步：提取所有页面的文本和图像数据
-    print(f"[OCR] 第1步：提取页面数据...")
+    extract_start = time.time()
+    print(f"[OCR] 步骤1/3: 提取页面数据...")
     pages_data = []
     for page_num in range(total_pages):
         page = doc[page_num]
@@ -187,12 +202,15 @@ def pdf_to_markdown_with_ocr(pdf_file_path, doc=None, enable_parallel=None, num_
         
         pages_data.append(page_info)
     
+    extract_elapsed = time.time() - extract_start
+    
     # 统计需要OCR的页面数
     ocr_pages = [p for p in pages_data if p['need_ocr']]
     text_pages = [p for p in pages_data if not p['need_ocr']]
     
-    print(f"[OCR] 文本页面: {len(text_pages)} 页（直接提取）")
-    print(f"[OCR] 扫描页面: {len(ocr_pages)} 页（需要OCR识别）")
+    print(f"[OCR] 步骤1完成 - 耗时: {extract_elapsed:.2f}秒")
+    print(f"[OCR]   文本页面: {len(text_pages)} 页（直接提取）")
+    print(f"[OCR]   扫描页面: {len(ocr_pages)} 页（需要OCR识别）")
     
     # 定义OCR处理函数
     def process_ocr_page(page_info):
@@ -258,7 +276,8 @@ def pdf_to_markdown_with_ocr(pdf_file_path, doc=None, enable_parallel=None, num_
     ocr_results = {}
     
     if ocr_pages:
-        print(f"[OCR] 第2步：OCR识别（{'并发' if enable_parallel else '顺序'}处理）...")
+        ocr_process_start = time.time()
+        print(f"[OCR] 步骤2/3: OCR识别（{'并发' if enable_parallel else '顺序'}处理）...")
         
         if enable_parallel and len(ocr_pages) > 1:
             # 并发处理
@@ -266,19 +285,30 @@ def pdf_to_markdown_with_ocr(pdf_file_path, doc=None, enable_parallel=None, num_
                 futures = {executor.submit(process_ocr_page, page_info): page_info for page_info in ocr_pages}
                 
                 # 使用tqdm显示进度
-                with tqdm(total=len(ocr_pages), desc="OCR识别进度") as pbar:
+                with tqdm(total=len(ocr_pages), desc="  OCR识别进度") as pbar:
                     for future in concurrent.futures.as_completed(futures):
                         result = future.result()
                         ocr_results[result['page_num']] = result
                         pbar.update(1)
         else:
             # 顺序处理
-            for page_info in tqdm(ocr_pages, desc="OCR识别进度"):
+            for page_info in tqdm(ocr_pages, desc="  OCR识别进度"):
                 result = process_ocr_page(page_info)
                 ocr_results[result['page_num']] = result
+        
+        ocr_process_elapsed = time.time() - ocr_process_start
+        ocr_success = sum(1 for r in ocr_results.values() if r['success'])
+        ocr_failed = len(ocr_results) - ocr_success
+        avg_time_per_page = ocr_process_elapsed / len(ocr_pages) if ocr_pages else 0
+        
+        print(f"[OCR] 步骤2完成 - 耗时: {ocr_process_elapsed:.2f}秒")
+        print(f"[OCR]   成功: {ocr_success} 页")
+        print(f"[OCR]   失败: {ocr_failed} 页")
+        print(f"[OCR]   平均: {avg_time_per_page:.2f}秒/页")
     
     # 第三步：合并所有页面的结果
-    print(f"[OCR] 第3步：合并结果...")
+    merge_start = time.time()
+    print(f"[OCR] 步骤3/3: 合并结果...")
     content_list = []
     
     for page_info in pages_data:
@@ -315,15 +345,21 @@ def pdf_to_markdown_with_ocr(pdf_file_path, doc=None, enable_parallel=None, num_
     if should_close:
         doc.close()
     
+    merge_elapsed = time.time() - merge_start
+    ocr_total_elapsed = time.time() - ocr_total_start
+    
     # 统计结果
     ocr_success = sum(1 for r in ocr_results.values() if r['success'])
     ocr_failed = len(ocr_results) - ocr_success
     
-    print(f"[OCR] OCR识别完成")
-    print(f"[OCR] - 文本页面: {len(text_pages)} 页")
-    print(f"[OCR] - OCR成功: {ocr_success} 页")
-    print(f"[OCR] - OCR失败: {ocr_failed} 页")
-    print(f"[OCR] - 总计: {len(content_list)} 个内容项")
+    print(f"[OCR] 步骤3完成 - 耗时: {merge_elapsed:.2f}秒")
+    print(f"\n[OCR] OCR识别总结:")
+    print(f"[OCR]   总耗时: {ocr_total_elapsed:.2f}秒")
+    print(f"[OCR]   文本页面: {len(text_pages)} 页")
+    print(f"[OCR]   OCR成功: {ocr_success} 页")
+    print(f"[OCR]   OCR失败: {ocr_failed} 页")
+    print(f"[OCR]   内容项: {len(content_list)} 个")
+    print(f"[OCR]   字符数: {len(md_content):,}\n")
     
     return md_content, content_list
 

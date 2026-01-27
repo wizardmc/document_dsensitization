@@ -47,25 +47,240 @@ from Data_Masking.NER_model import NERModelLoader, batch_recognize_entities
 
 # 设置应用样式
 def set_macos_style(app):
-    """设置类似macOS的应用样式"""
+    """设置现代化的应用样式"""
     app.setStyle("Fusion")
     
-    # 设置调色板
+    # 设置调色板 - 现代化配色方案
     palette = QPalette()
-    palette.setColor(QPalette.Window, QColor(240, 240, 240))
-    palette.setColor(QPalette.WindowText, QColor(0, 0, 0))
+    # 主背景色 - 浅灰白色
+    palette.setColor(QPalette.Window, QColor(248, 250, 252))
+    palette.setColor(QPalette.WindowText, QColor(30, 41, 59))
+    # 输入框背景
     palette.setColor(QPalette.Base, QColor(255, 255, 255))
-    palette.setColor(QPalette.AlternateBase, QColor(245, 245, 245))
+    palette.setColor(QPalette.AlternateBase, QColor(241, 245, 249))
+    # 提示文本
     palette.setColor(QPalette.ToolTipBase, QColor(255, 255, 255))
-    palette.setColor(QPalette.ToolTipText, QColor(0, 0, 0))
-    palette.setColor(QPalette.Text, QColor(0, 0, 0))
-    palette.setColor(QPalette.Button, QColor(240, 240, 240))
-    palette.setColor(QPalette.ButtonText, QColor(0, 0, 0))
-    palette.setColor(QPalette.BrightText, QColor(255, 0, 0))
-    palette.setColor(QPalette.Highlight, QColor(0, 120, 215))
+    palette.setColor(QPalette.ToolTipText, QColor(30, 41, 59))
+    # 文本颜色
+    palette.setColor(QPalette.Text, QColor(30, 41, 59))
+    # 按钮颜色
+    palette.setColor(QPalette.Button, QColor(248, 250, 252))
+    palette.setColor(QPalette.ButtonText, QColor(30, 41, 59))
+    # 高亮颜色 - 使用主题色
+    palette.setColor(QPalette.BrightText, QColor(239, 68, 68))
+    palette.setColor(QPalette.Highlight, QColor(99, 102, 241))
     palette.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
+    # 禁用状态
+    palette.setColor(QPalette.Disabled, QPalette.Text, QColor(148, 163, 184))
+    palette.setColor(QPalette.Disabled, QPalette.ButtonText, QColor(148, 163, 184))
     
     app.setPalette(palette)
+    
+    # 设置全局样式表
+    app.setStyleSheet("""
+        QMainWindow {
+            background-color: #f5f5f5;
+        }
+        
+        QPushButton {
+            background: #000000;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            padding: 10px 20px;
+            font-weight: 500;
+            font-size: 14px;
+        }
+        
+        QPushButton:hover {
+            background: #333333;
+        }
+        
+        QPushButton:pressed {
+            background: #1a1a1a;
+        }
+        
+        QPushButton:disabled {
+            background: #cccccc;
+            color: #999999;
+        }
+        
+        QLineEdit, QTextEdit, QComboBox {
+            border: 1px solid #d0d0d0;
+            border-radius: 3px;
+            padding: 8px 12px;
+            background-color: white;
+            font-size: 14px;
+        }
+        
+        QLineEdit:focus, QTextEdit:focus, QComboBox:focus {
+            border: 1px solid #000000;
+        }
+        
+        QGroupBox {
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            margin-top: 10px;
+            padding-top: 10px;
+            font-weight: 500;
+            font-size: 14px;
+            color: #000000;
+        }
+        
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            subcontrol-position: top left;
+            padding: 5px 10px;
+            background-color: #f5f5f5;
+            border-radius: 3px;
+        }
+        
+        QTableWidget {
+            border: 1px solid #e0e0e0;
+            border-radius: 3px;
+            background-color: white;
+            gridline-color: #e0e0e0;
+        }
+        
+        QTableWidget::item {
+            padding: 8px;
+        }
+        
+        QTableWidget::item:selected {
+            background-color: #e8e8e8;
+            color: #000000;
+        }
+        
+        QHeaderView::section {
+            background: #000000;
+            color: white;
+            padding: 8px;
+            border: none;
+            font-weight: 500;
+        }
+        
+        QProgressBar {
+            border: 1px solid #e0e0e0;
+            border-radius: 3px;
+            text-align: center;
+            background-color: #f5f5f5;
+            height: 25px;
+        }
+        
+        QProgressBar::chunk {
+            background: #000000;
+            border-radius: 2px;
+        }
+        
+        QTabWidget::pane {
+            border: 1px solid #e0e0e0;
+            border-radius: 3px;
+            background-color: white;
+        }
+        
+        QTabBar::tab {
+            background-color: #f5f5f5;
+            color: #666666;
+            border: 1px solid #e0e0e0;
+            border-bottom: none;
+            border-top-left-radius: 3px;
+            border-top-right-radius: 3px;
+            padding: 10px 20px;
+            margin-right: 2px;
+            font-weight: 500;
+        }
+        
+        QTabBar::tab:selected {
+            background-color: white;
+            color: #000000;
+            border-bottom: 1px solid white;
+        }
+        
+        QTabBar::tab:hover {
+            background-color: #e8e8e8;
+        }
+        
+        QLabel {
+            color: #000000;
+        }
+        
+        QRadioButton {
+            spacing: 8px;
+            font-size: 14px;
+            color: #000000;
+        }
+        
+        QRadioButton::indicator {
+            width: 18px;
+            height: 18px;
+        }
+        
+        QRadioButton::indicator:unchecked {
+            border: 1px solid #cccccc;
+            border-radius: 9px;
+            background-color: white;
+        }
+        
+        QRadioButton::indicator:checked {
+            border: 1px solid #000000;
+            border-radius: 9px;
+            background: qradialgradient(cx:0.5, cy:0.5, radius:0.5,
+                                       fx:0.5, fy:0.5,
+                                       stop:0 #000000, stop:0.5 #000000,
+                                       stop:0.6 white, stop:1 white);
+        }
+        
+        QScrollBar:vertical {
+            border: none;
+            background: #f5f5f5;
+            width: 10px;
+        }
+        
+        QScrollBar::handle:vertical {
+            background: #cccccc;
+            min-height: 30px;
+        }
+        
+        QScrollBar::handle:vertical:hover {
+            background: #999999;
+        }
+        
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+            height: 0px;
+        }
+        
+        QMenuBar {
+            background-color: #f5f5f5;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        QMenuBar::item {
+            padding: 8px 12px;
+            background: transparent;
+            color: #000000;
+        }
+        
+        QMenuBar::item:selected {
+            background: #e8e8e8;
+            color: #000000;
+        }
+        
+        QMenu {
+            background-color: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 3px;
+        }
+        
+        QMenu::item {
+            padding: 8px 30px;
+            color: #000000;
+        }
+        
+        QMenu::item:selected {
+            background-color: #e8e8e8;
+            color: #000000;
+        }
+    """)
 
 # 文件处理线程
 class ProcessingThread(QThread):
@@ -308,15 +523,18 @@ class DropArea(QWidget):
         self.drop_label.setAlignment(Qt.AlignCenter)
         self.drop_label.setStyleSheet("""
             QLabel {
-                border: 2px dashed #aaa;
-                border-radius: 8px;
-                padding: 30px;
-                background-color: #f8f8f8;
+                border: 2px dashed #cccccc;
+                border-radius: 4px;
+                padding: 40px;
+                background: #fafafa;
                 font-size: 16px;
+                font-weight: 500;
+                color: #666666;
             }
             QLabel:hover {
-                background-color: #f0f0f0;
-                border-color: #0078d7;
+                background: #f5f5f5;
+                border-color: #000000;
+                color: #000000;
             }
         """)
         
@@ -326,9 +544,12 @@ class DropArea(QWidget):
         self.filename_label.setStyleSheet("""
             QLabel {
                 font-size: 14px;
-                font-weight: bold;
-                color: #0078d7;
-                margin-top: 5px;
+                font-weight: 500;
+                color: #000000;
+                margin-top: 10px;
+                padding: 8px 16px;
+                background-color: #e8e8e8;
+                border-radius: 3px;
             }
         """)
         self.filename_label.setVisible(False)
@@ -575,36 +796,52 @@ class MainWindow(QMainWindow):
         # 标题
         title_label = QLabel("文档脱敏工具")
         title_label.setAlignment(Qt.AlignCenter)
-        title_label.setStyleSheet("font-size: 24px; font-weight: bold; margin: 20px;")
+        title_label.setStyleSheet("""
+            font-size: 28px; 
+            font-weight: 600; 
+            margin: 20px;
+            color: #000000;
+            padding: 10px;
+        """)
         
         # 描述
-        desc_label = QLabel("安全处理敏感数据，保护隐私信息\n使用远程大模型进行智能实体识别")
+        desc_label = QLabel("安全处理敏感数据，保护隐私信息")
         desc_label.setAlignment(Qt.AlignCenter)
-        desc_label.setStyleSheet("font-size: 16px; margin-bottom: 30px;")
+        desc_label.setStyleSheet("""
+            font-size: 15px; 
+            margin-bottom: 20px;
+            color: #666666;
+            line-height: 1.6;
+        """)
         
         # 创建选项卡控件
         self.input_tabs = QTabWidget()
         self.input_tabs.setStyleSheet("""
             QTabWidget::pane {
-                border: 1px solid #ccc;
-                border-radius: 4px;
-                padding: 10px;
+                border: 1px solid #e0e0e0;
+                border-radius: 3px;
+                padding: 20px;
+                background-color: white;
             }
             QTabBar::tab {
-                background-color: #f0f0f0;
-                border: 1px solid #ccc;
+                background: #f5f5f5;
+                color: #666666;
+                border: 1px solid #e0e0e0;
                 border-bottom: none;
-                border-top-left-radius: 4px;
-                border-top-right-radius: 4px;
-                padding: 8px 12px;
-                margin-right: 2px;
+                border-top-left-radius: 3px;
+                border-top-right-radius: 3px;
+                padding: 12px 24px;
+                margin-right: 4px;
+                font-weight: 500;
+                font-size: 14px;
             }
             QTabBar::tab:selected {
-                background-color: white;
+                background: white;
+                color: #000000;
                 border-bottom: 1px solid white;
             }
             QTabBar::tab:hover {
-                background-color: #e0e0e0;
+                background: #e8e8e8;
             }
         """)
         
@@ -655,20 +892,23 @@ class MainWindow(QMainWindow):
         buttons_layout = QHBoxLayout()
         self.process_button = QPushButton("开始处理")
         self.process_button.setEnabled(False)  # 初始禁用，直到选择文件或输入文本
+        self.process_button.setMinimumHeight(50)
         self.process_button.setStyleSheet("""
             QPushButton {
-                background-color: #0078d7;
+                background: #000000;
                 color: white;
                 border: none;
-                border-radius: 4px;
-                padding: 8px 16px;
-                font-size: 14px;
+                border-radius: 3px;
+                padding: 12px 32px;
+                font-size: 16px;
+                font-weight: 500;
             }
             QPushButton:hover {
-                background-color: #0063b1;
+                background: #333333;
             }
             QPushButton:disabled {
-                background-color: #cccccc;
+                background: #cccccc;
+                color: #999999;
             }
         """)
         
@@ -707,17 +947,28 @@ class MainWindow(QMainWindow):
         header_layout = QHBoxLayout()
         
         self.file_label = QLabel("文件: ")
-        self.file_label.setStyleSheet("font-size: 16px; font-weight: bold;")
+        self.file_label.setStyleSheet("""
+            font-size: 16px; 
+            font-weight: 600;
+            color: #000000;
+            padding: 8px;
+        """)
         
         back_button = QPushButton("返回")
+        back_button.setMinimumHeight(35)
         back_button.setStyleSheet("""
             QPushButton {
-                border: 1px solid #ccc;
-                border-radius: 4px;
-                padding: 4px 8px;
+                background: white;
+                border: 1px solid #e0e0e0;
+                border-radius: 3px;
+                padding: 6px 16px;
+                font-weight: 500;
+                color: #666666;
             }
             QPushButton:hover {
-                background-color: #f0f0f0;
+                background: #f5f5f5;
+                border-color: #000000;
+                color: #000000;
             }
         """)
         
@@ -731,11 +982,20 @@ class MainWindow(QMainWindow):
         
         # 步骤标签
         self.step_label = QLabel("准备就绪")
-        self.step_label.setStyleSheet("font-weight: bold;")
+        self.step_label.setStyleSheet("""
+            font-weight: 600;
+            font-size: 15px;
+            color: #000000;
+            padding: 5px;
+        """)
         
         # 详细进度标签（显示当前行/总行数）
         self.detail_progress_label = QLabel("")
-        self.detail_progress_label.setStyleSheet("color: #666; font-size: 12px;")
+        self.detail_progress_label.setStyleSheet("""
+            color: #666666; 
+            font-size: 13px;
+            padding: 5px;
+        """)
         
         # 进度条
         self.progress_bar = QProgressBar()
@@ -786,7 +1046,34 @@ class MainWindow(QMainWindow):
         
         custom_buttons_layout = QHBoxLayout()
         add_custom_button = QPushButton("添加")
+        add_custom_button.setStyleSheet("""
+            QPushButton {
+                background: #000000;
+                color: white;
+                border: none;
+                border-radius: 3px;
+                padding: 8px 16px;
+                font-weight: 500;
+            }
+            QPushButton:hover {
+                background: #333333;
+            }
+        """)
+        
         remove_custom_button = QPushButton("删除")
+        remove_custom_button.setStyleSheet("""
+            QPushButton {
+                background: #666666;
+                color: white;
+                border: none;
+                border-radius: 3px;
+                padding: 8px 16px;
+                font-weight: 500;
+            }
+            QPushButton:hover {
+                background: #808080;
+            }
+        """)
         
         custom_buttons_layout.addWidget(add_custom_button)
         custom_buttons_layout.addWidget(remove_custom_button)
@@ -808,62 +1095,70 @@ class MainWindow(QMainWindow):
         buttons_layout = QHBoxLayout()
         
         self.mask_button = QPushButton("执行脱敏")
+        self.mask_button.setMinimumHeight(45)
         self.mask_button.setStyleSheet("""
             QPushButton {
-                background-color: #0078d7;
+                background: #000000;
                 color: white;
                 border: none;
-                border-radius: 4px;
-                padding: 8px 16px;
-                font-size: 14px;
+                border-radius: 3px;
+                padding: 10px 20px;
+                font-size: 15px;
+                font-weight: 500;
             }
             QPushButton:hover {
-                background-color: #0063b1;
+                background: #333333;
             }
         """)
         
         self.unmask_button = QPushButton("恢复原文")
+        self.unmask_button.setMinimumHeight(45)
         self.unmask_button.setStyleSheet("""
             QPushButton {
-                background-color: #5cb85c;
+                background: #333333;
                 color: white;
                 border: none;
-                border-radius: 4px;
-                padding: 8px 16px;
-                font-size: 14px;
+                border-radius: 3px;
+                padding: 10px 20px;
+                font-size: 15px;
+                font-weight: 500;
             }
             QPushButton:hover {
-                background-color: #4cae4c;
+                background: #4d4d4d;
             }
         """)
         
         self.save_button = QPushButton("保存文件")
+        self.save_button.setMinimumHeight(45)
         self.save_button.setStyleSheet("""
             QPushButton {
-                background-color: #f0ad4e;
+                background: #666666;
                 color: white;
                 border: none;
-                border-radius: 4px;
-                padding: 8px 16px;
-                font-size: 14px;
+                border-radius: 3px;
+                padding: 10px 20px;
+                font-size: 15px;
+                font-weight: 500;
             }
             QPushButton:hover {
-                background-color: #eea236;
+                background: #808080;
             }
         """)
         
         self.copy_button = QPushButton("复制到剪贴板")
+        self.copy_button.setMinimumHeight(45)
         self.copy_button.setStyleSheet("""
             QPushButton {
-                background-color: #5bc0de;
+                background: #999999;
                 color: white;
                 border: none;
-                border-radius: 4px;
-                padding: 8px 16px;
-                font-size: 14px;
+                border-radius: 3px;
+                padding: 10px 20px;
+                font-size: 15px;
+                font-weight: 500;
             }
             QPushButton:hover {
-                background-color: #46b8da;
+                background: #b3b3b3;
             }
         """)
         
