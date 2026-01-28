@@ -12,7 +12,7 @@
   },
   "ner_config": {
     "enable_parallel": true,
-    "num_workers": 4,
+    "num_workers": 12,
     "max_chunk_size": 450,
     "supported_entity_types": [
       "人名",
@@ -28,13 +28,13 @@
   },
   "ocr_config": {
     "enable_parallel": true,
-    "num_workers": 4,
+    "num_workers": 12,
     "auto_detect_pdf_type": true
   },
   "batch_config": {
     "enable_parallel": true,
-    "num_workers": 2,
-    "enable_file_level_ner_parallel": false
+    "num_workers": 6,
+    "enable_file_level_ner_parallel": true
   },
   "ocr_model_config": {
     "model_type": "remote",

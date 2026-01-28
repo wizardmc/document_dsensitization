@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>批量脱敏进度 - 数据脱敏工具</title>
+    <title>脱敏进度 - 数据脱敏工具</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <style>
@@ -137,88 +137,146 @@
             word-break: break-all;
         }
 
-        .file-log {
-            background: white;
+        /* 文件阶段进度样式 */
+        .file-stage-progress {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px dashed #e0e0e0;
+        }
+
+        .stage-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .stage-name {
+            font-size: 0.9rem;
+            color: #333333;
+            font-weight: 500;
+        }
+
+        .stage-workers {
+            font-size: 0.8rem;
+            color: #666666;
+            background: #e8e8e8;
+            padding: 0.2rem 0.5rem;
+            border-radius: 3px;
+        }
+
+        .stage-progress-bar {
+            height: 0.5rem;
+            border-radius: 2px;
+            background: #e0e0e0;
+            margin-bottom: 0.5rem;
+            overflow: hidden;
+        }
+
+        .stage-progress-bar-inner {
+            height: 100%;
+            background: #666666;
+            transition: width 0.2s ease;
+        }
+
+        .stage-detail {
+            font-size: 0.8rem;
+            color: #888888;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* 多文件进度样式 */
+        .active-file-item {
+            background: #f8f8f8;
+            border: 1px solid #e8e8e8;
             border-radius: 4px;
-            padding: 2rem;
-            border: 1px solid #e0e0e0;
-            max-height: 400px;
-            overflow-y: auto;
-        }
-
-        .file-log h3 {
-            color: #000000;
-            font-weight: 600;
-            font-size: 1.3rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .log-item {
             padding: 1rem;
             margin-bottom: 0.75rem;
-            border-radius: 3px;
-            border-left: 3px solid #e0e0e0;
-            background: #fafafa;
+        }
+
+        .active-file-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .active-file-header {
             display: flex;
-            align-items: center;
             justify-content: space-between;
-            transition: all 0.2s ease;
+            align-items: center;
+            margin-bottom: 0.5rem;
         }
 
-        .log-item.success {
-            border-left-color: #000000;
-            background: #f9f9f9;
-        }
-
-        .log-item.error {
-            border-left-color: #666666;
-            background: #f5f5f5;
-        }
-
-        .log-item.processing {
-            border-left-color: #999999;
-            background: #fafafa;
-            animation: pulse 1.5s ease-in-out infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.7; }
-        }
-
-        .log-filename {
+        .active-file-name {
             font-weight: 500;
-            color: #000000;
-            flex: 1;
+            color: #333333;
+            font-size: 0.95rem;
         }
 
-        .log-status {
+        .active-file-idx {
+            font-size: 0.8rem;
+            color: #888888;
+            background: #e0e0e0;
+            padding: 0.15rem 0.5rem;
+            border-radius: 3px;
+        }
+
+        .active-file-stage {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            color: #666666;
+            margin-bottom: 0.4rem;
+        }
+
+        .active-file-stage-name {
             display: flex;
             align-items: center;
             gap: 0.5rem;
         }
 
-        .badge {
-            padding: 0.4rem 0.8rem;
-            border-radius: 3px;
-            font-weight: 500;
-            font-size: 0.85rem;
+        .active-file-stage-name .spinner-small {
+            width: 0.8rem;
+            height: 0.8rem;
+            border-width: 1.5px;
         }
 
-        .badge.success {
-            background: #000000;
-            color: white;
+        .active-file-workers {
+            font-size: 0.75rem;
+            color: #888888;
         }
 
-        .badge.error {
+        .active-file-progress {
+            height: 0.4rem;
+            background: #e0e0e0;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 0.3rem;
+        }
+
+        .active-file-progress-bar {
+            height: 100%;
             background: #666666;
-            color: white;
+            transition: width 0.2s ease;
         }
 
-        .badge.processing {
-            background: #999999;
-            color: white;
+        .active-file-detail {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #999999;
         }
+
+        .spinner-small {
+            display: inline-block;
+            width: 0.8rem;
+            height: 0.8rem;
+            border: 1.5px solid #666666;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
 
         .spinner {
             display: inline-block;
@@ -314,7 +372,7 @@
             <div class="progress-stats">
                 <div class="stat-item">
                     <div class="stat-number" id="current-count">0</div>
-                    <div class="stat-label">当前进度</div>
+                    <div class="stat-label">进行中</div>
                 </div>
                 <div class="stat-item">
                     <div class="stat-number" id="total-count">0</div>
@@ -328,6 +386,10 @@
                     <div class="stat-number" id="error-count">0</div>
                     <div class="stat-label">失败</div>
                 </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="file-parallel-workers">1</div>
+                    <div class="stat-label">文件并发</div>
+                </div>
             </div>
 
             <!-- 进度条 -->
@@ -339,8 +401,11 @@
 
             <!-- 当前处理文件 -->
             <div class="current-file">
-                <div class="current-file-label">当前处理文件</div>
-                <div class="current-file-name" id="current-file">等待开始...</div>
+                <div class="current-file-label">正在处理的文件</div>
+                
+                <!-- 多文件进度容器 -->
+                <div id="active-files-container">
+                </div>
             </div>
 
             <!-- 查看结果按钮 -->
@@ -351,24 +416,14 @@
             </div>
         </div>
 
-        <!-- 处理日志 -->
-        <div class="file-log">
-            <h3>处理日志</h3>
-            <div id="log-container">
-                <div class="text-center text-muted">
-                    <div class="spinner mb-2"></div>
-                    <p>等待开始处理...</p>
-                </div>
-            </div>
-        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         const batchId = "{{ batch_id }}";
         let completedBatchId = null;
-        const logContainer = document.getElementById('log-container');
-        const logItems = new Map();
+        let isSingleFile = false;
+        let singleFileResultFilename = null;
 
         // 连接到SSE流
         const eventSource = new EventSource(`/batch_progress_stream/${batchId}`);
@@ -387,9 +442,18 @@
                 }
 
                 // 更新统计信息
-                if (data.current !== undefined) {
-                    document.getElementById('current-count').textContent = data.current;
+                // "进行中"显示正在处理的文件数量
+                let processingCount = 0;
+                if (data.active_files && Object.keys(data.active_files).length > 0) {
+                    // 多文件并行模式：显示活跃文件数量
+                    processingCount = Object.keys(data.active_files).length;
+                } else if (data.current_file && data.status !== 'completed' && 
+                          data.file_status !== 'success' && data.file_status !== 'error') {
+                    // 单文件模式：如果有当前文件且未完成，显示1
+                    processingCount = 1;
                 }
+                document.getElementById('current-count').textContent = processingCount;
+                
                 if (data.total !== undefined) {
                     document.getElementById('total-count').textContent = data.total;
                 }
@@ -398,6 +462,9 @@
                 }
                 if (data.error_count !== undefined) {
                     document.getElementById('error-count').textContent = data.error_count;
+                }
+                if (data.file_parallel_workers !== undefined) {
+                    document.getElementById('file-parallel-workers').textContent = data.file_parallel_workers;
                 }
 
                 // 更新进度条
@@ -408,27 +475,47 @@
                     progressBar.setAttribute('aria-valuenow', data.percentage);
                 }
 
-                // 更新当前处理文件
-                if (data.current_file) {
-                    document.getElementById('current-file').textContent = data.current_file;
-                    
-                    // 添加或更新日志项
-                    if (!logItems.has(data.current_file)) {
-                        addLogItem(data.current_file, 'processing');
-                    }
-                }
-
-                // 更新文件状态
-                if (data.file_status && data.current_file) {
-                    updateLogItem(data.current_file, data.file_status, data.processing_time);
+                // 更新活跃文件列表（多文件并行模式）
+                if (data.active_files && Object.keys(data.active_files).length > 0) {
+                    updateActiveFiles(data.active_files);
+                } else if (data.current_file && data.file_stage) {
+                    // 单文件模式，也用活跃文件展示
+                    const singleFile = {};
+                    singleFile[data.current_file] = {
+                        filename: data.current_file,
+                        file_idx: data.file_stage.file_idx || 0,
+                        stage: data.file_stage.stage,
+                        stage_current: data.file_stage.stage_current,
+                        stage_total: data.file_stage.stage_total,
+                        stage_percentage: data.file_stage.stage_percentage,
+                        stage_workers: data.file_stage.stage_workers
+                    };
+                    updateActiveFiles(singleFile);
                 }
 
                 // 处理完成
                 if (data.status === 'completed') {
                     completedBatchId = data.batch_id;
-                    document.getElementById('current-file').textContent = '全部完成！';
+                    // 检查是否是单文件模式
+                    isSingleFile = data.is_single_file || false;
+                    singleFileResultFilename = data.result_filename || null;
+                    
+                    clearActiveFiles();
+                    // 完成时，"进行中"显示为0
+                    document.getElementById('current-count').textContent = 0;
+                    document.getElementById('active-files-container').innerHTML = 
+                        '<div class="current-file-name" style="color: #000; font-weight: 600;">✓ 全部完成！</div>';
                     document.getElementById('completion-message').classList.add('show');
                     document.getElementById('view-results-btn').disabled = false;
+                    
+                    // 如果是单文件模式且有结果文件名，自动跳转到结果页面
+                    if (isSingleFile && singleFileResultFilename) {
+                        // 延迟一小段时间，让用户看到完成消息
+                        setTimeout(function() {
+                            window.location.href = `/result/${singleFileResultFilename}`;
+                        }, 500);
+                    }
+                    
                     eventSource.close();
                 }
 
@@ -442,54 +529,121 @@
             eventSource.close();
         };
 
-        function addLogItem(filename, status) {
-            // 清除初始消息
-            if (logContainer.querySelector('.text-center')) {
-                logContainer.innerHTML = '';
-            }
 
-            const logItem = document.createElement('div');
-            logItem.className = `log-item ${status}`;
-            logItem.id = `log-${filename}`;
+        // 活跃文件的元素映射
+        const activeFileElements = new Map();
+
+        function updateActiveFiles(activeFiles) {
+            const container = document.getElementById('active-files-container');
             
-            logItem.innerHTML = `
-                <div class="log-filename">${filename}</div>
-                <div class="log-status">
-                    ${status === 'processing' ? '<div class="spinner"></div>' : ''}
-                    <span class="badge ${status}">${getStatusText(status)}</span>
+            // 如果没有活跃文件，检查是否所有文件都已完成
+            if (!activeFiles || Object.keys(activeFiles).length === 0) {
+                // 如果所有文件都已完成，清空容器（完成消息会在其他地方显示）
+                if (activeFileElements.size === 0) {
+                    container.innerHTML = '';
+                }
+                return;
+            }
+            
+            // 获取当前显示的文件集合
+            const currentFiles = new Set(Object.keys(activeFiles));
+            
+            // 移除已完成的文件
+            for (const [filename, element] of activeFileElements) {
+                if (!currentFiles.has(filename)) {
+                    element.remove();
+                    activeFileElements.delete(filename);
+                }
+            }
+            
+            // 更新或添加活跃文件
+            for (const [filename, fileProgress] of Object.entries(activeFiles)) {
+                if (activeFileElements.has(filename)) {
+                    // 更新现有元素
+                    updateActiveFileElement(filename, fileProgress);
+                } else {
+                    // 创建新元素
+                    createActiveFileElement(filename, fileProgress);
+                }
+            }
+        }
+
+        function createActiveFileElement(filename, fileProgress) {
+            const container = document.getElementById('active-files-container');
+            
+            const element = document.createElement('div');
+            element.className = 'active-file-item';
+            element.id = `active-file-${filename}`;
+            
+            const workersText = fileProgress.stage_workers > 1 
+                ? `并发: ${fileProgress.stage_workers}` 
+                : '';
+            
+            element.innerHTML = `
+                <div class="active-file-header">
+                    <span class="active-file-name">${filename}</span>
+                    <span class="active-file-idx">#${fileProgress.file_idx}</span>
+                </div>
+                <div class="active-file-stage">
+                    <span class="active-file-stage-name">
+                        <span class="spinner-small"></span>
+                        <span class="stage-text">${fileProgress.stage || '-'}</span>
+                    </span>
+                    <span class="active-file-workers">${workersText}</span>
+                </div>
+                <div class="active-file-progress">
+                    <div class="active-file-progress-bar" style="width: ${fileProgress.stage_percentage || 0}%"></div>
+                </div>
+                <div class="active-file-detail">
+                    <span class="progress-text">${fileProgress.stage_current || 0} / ${fileProgress.stage_total || 0}</span>
+                    <span class="percentage-text">${fileProgress.stage_percentage || 0}%</span>
                 </div>
             `;
             
-            logContainer.insertBefore(logItem, logContainer.firstChild);
-            logItems.set(filename, logItem);
+            container.appendChild(element);
+            activeFileElements.set(filename, element);
         }
 
-        function updateLogItem(filename, status, processingTime) {
-            const logItem = logItems.get(filename);
-            if (logItem) {
-                logItem.className = `log-item ${status}`;
-                
-                const timeText = processingTime ? ` (${processingTime}s)` : '';
-                logItem.innerHTML = `
-                    <div class="log-filename">${filename}</div>
-                    <div class="log-status">
-                        <span class="badge ${status}">${getStatusText(status)}${timeText}</span>
-                    </div>
-                `;
-            }
+        function updateActiveFileElement(filename, fileProgress) {
+            const element = activeFileElements.get(filename);
+            if (!element) return;
+            
+            const workersText = fileProgress.stage_workers > 1 
+                ? `并发: ${fileProgress.stage_workers}` 
+                : '';
+            
+            // 更新阶段名称
+            const stageText = element.querySelector('.stage-text');
+            if (stageText) stageText.textContent = fileProgress.stage || '-';
+            
+            // 更新并发数
+            const workersElem = element.querySelector('.active-file-workers');
+            if (workersElem) workersElem.textContent = workersText;
+            
+            // 更新进度条
+            const progressBar = element.querySelector('.active-file-progress-bar');
+            if (progressBar) progressBar.style.width = (fileProgress.stage_percentage || 0) + '%';
+            
+            // 更新进度文本
+            const progressText = element.querySelector('.progress-text');
+            if (progressText) progressText.textContent = `${fileProgress.stage_current || 0} / ${fileProgress.stage_total || 0}`;
+            
+            const percentageText = element.querySelector('.percentage-text');
+            if (percentageText) percentageText.textContent = (fileProgress.stage_percentage || 0) + '%';
         }
 
-        function getStatusText(status) {
-            const statusMap = {
-                'processing': '处理中',
-                'success': '成功',
-                'error': '失败'
-            };
-            return statusMap[status] || status;
+        function clearActiveFiles() {
+            const container = document.getElementById('active-files-container');
+            container.innerHTML = '';
+            activeFileElements.clear();
         }
 
         function viewResults() {
-            if (completedBatchId) {
+            // 如果是单文件模式且有结果文件名，直接跳转到结果页面
+            if (isSingleFile && singleFileResultFilename) {
+                window.location.href = `/result/${singleFileResultFilename}`;
+            } else if (completedBatchId) {
+                // 批量模式，跳转到批量结果页面
                 window.location.href = `/batch_result/${completedBatchId}`;
             }
         }

@@ -37,7 +37,7 @@ class DocumentMasker:
         total_items = len(content_list)
         
         if progress_callback:
-            progress_callback(0, total_items, "扫描文档实体")
+            progress_callback(0, total_items, "文本合并")
         
         # 先将所有文本合并进行一次完整扫描，确保同一实体在整个文档中使用相同的映射
         all_text = ""
@@ -47,7 +47,7 @@ class DocumentMasker:
             if "title" in item and item["title"]:
                 all_text += item["title"] + "\n\n"
             if progress_callback:
-                progress_callback(i + 1, total_items, "扫描文档实体")
+                progress_callback(i + 1, total_items, "文本合并")
         
         merge_elapsed = time.time() - merge_start_time
         print(f"  [2.1完成] 文本合并耗时: {merge_elapsed:.2f}秒 | 总字符数: {len(all_text):,}")
@@ -71,7 +71,7 @@ class DocumentMasker:
         replace_start_time = time.time()
         print(f"  [3] 执行脱敏替换...")
         if progress_callback:
-            progress_callback(0, total_items, "执行脱敏替换")
+            progress_callback(0, total_items, "脱敏替换")
         
         # 决定并发策略：
         # 1. 如果内容项数量较多（>5），在内容项级别并发
@@ -108,11 +108,15 @@ class DocumentMasker:
             masked_content_list = []
             print(f"    策略: 内容项级别并发（{num_workers}个工作线程）")
             
+            completed_count = 0
             with concurrent.futures.ThreadPoolExecutor(max_workers=num_workers) as executor:
                 # 使用tqdm显示进度
                 futures = [executor.submit(process_item, item) for item in content_list]
                 for future in tqdm.tqdm(concurrent.futures.as_completed(futures), total=len(futures), desc="    脱敏替换进度"):
                     masked_content_list.append(future.result())
+                    completed_count += 1
+                    if progress_callback:
+                        progress_callback(completed_count, total_items, "脱敏替换")
         else:
             # 策略2：顺序处理内容项，内部并发处理实体脱敏
             masked_content_list = []
@@ -122,7 +126,7 @@ class DocumentMasker:
                 
                 # 更新进度
                 if progress_callback:
-                    progress_callback(i + 1, total_items, "脱敏处理中")
+                    progress_callback(i, total_items, "脱敏替换")
                 
                 # 对文本内容进行脱敏（内部可以并发处理实体脱敏）
                 if "text" in item and item["text"]:
@@ -143,6 +147,10 @@ class DocumentMasker:
                     )
                 
                 masked_content_list.append(masked_item)
+                
+                # 完成后更新进度
+                if progress_callback:
+                    progress_callback(i + 1, total_items, "脱敏替换")
         
         replace_elapsed = time.time() - replace_start_time
         print(f"  [3完成] 脱敏替换耗时: {replace_elapsed:.2f}秒")
@@ -424,6 +432,9 @@ class DocumentMasker:
         read_start_time = time.time()
         print(f"[阶段1/4] 文件读取与转换...")
         
+        if progress_callback:
+            progress_callback(0, 1, "文件读取与转换")
+        
         # 对于简单的文本文件，直接读取内容，避免导入magic_pdf
         if file_extension in ['txt', 'md']:
             try:
@@ -501,6 +512,9 @@ class DocumentMasker:
         print(f"[阶段1完成] 耗时: {read_elapsed:.2f}秒 | 内容大小: {content_size:,}字符 | 内容项: {len(content_list)}")
         print()
         
+        if progress_callback:
+            progress_callback(1, 1, "文件读取与转换")
+        
         # 根据操作类型进行脱敏或恢复处理
         if mask:
             # ========== 阶段2-3: 脱敏处理（包含实体识别和脱敏替换）==========
@@ -517,11 +531,14 @@ class DocumentMasker:
             convert_start_time = time.time()
             print(f"[阶段4/4] 生成输出文件...")
             
+            if progress_callback:
+                progress_callback(0, len(processed_content_list), "生成输出文件")
+            
             md_content = ""
             total_items = len(processed_content_list)
             for i, item in enumerate(processed_content_list):
                 if progress_callback:
-                    progress_callback(i + 1, total_items, "生成Markdown内容")
+                    progress_callback(i + 1, total_items, "生成输出文件")
                 if item.get("type") == "title":
                     md_content += f"# {item.get('title', '')}\n\n"
                 else:

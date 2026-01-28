@@ -244,6 +244,38 @@
             height: 1rem;
             border-width: 0.2em;
         }
+
+        /* 自定义关键词样式 */
+        #custom-words-list .list-group-item {
+            padding: 1rem 1.5rem;
+        }
+
+        #custom-words-list .badge {
+            font-size: 0.9rem;
+            padding: 0.5rem 1rem;
+        }
+
+        .btn-outline-danger {
+            border-color: #dc3545;
+            color: #dc3545;
+        }
+
+        .btn-outline-danger:hover {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .alert-success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+
+        .alert-danger {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
     </style>
 </head>
 <body>
@@ -272,6 +304,9 @@
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="batch-tab" data-bs-toggle="tab" data-bs-target="#batch" type="button" role="tab">批量文件脱敏</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="custom-words-tab" data-bs-toggle="tab" data-bs-target="#custom-words" type="button" role="tab">自定义关键词</button>
             </li>
         </ul>
 
@@ -326,6 +361,46 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 自定义关键词管理 -->
+            <div class="tab-pane fade" id="custom-words" role="tabpanel">
+                <div class="row">
+                    <div class="col-md-12">
+                        <!-- 添加自定义关键词 -->
+                        <div class="form-section">
+                            <h3><i class="bi bi-plus-circle"></i> 添加自定义关键词</h3>
+                            <div class="row">
+                                <div class="col-md-5">
+                                    <label for="original-word" class="form-label">原始关键词</label>
+                                    <input type="text" class="form-control" id="original-word" placeholder="例如：公司名称、项目代号等">
+                                    <div class="form-text">需要脱敏的原始文本</div>
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="replacement-word" class="form-label">替换为</label>
+                                    <input type="text" class="form-control" id="replacement-word" placeholder="例如：***、MASKED等">
+                                    <div class="form-text">脱敏后显示的文本</div>
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end">
+                                    <button type="button" class="btn btn-primary w-100" onclick="addCustomWord()">
+                                        <i class="bi bi-plus-lg"></i> 添加
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 已添加的自定义关键词列表 -->
+                        <div class="form-section">
+                            <h3><i class="bi bi-list-ul"></i> 已添加的关键词</h3>
+                            <div id="custom-words-list">
+                                <div class="text-center text-muted py-4">
+                                    <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+                                    <p class="mt-2">暂无自定义关键词</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -373,6 +448,154 @@
                 }, false);
             });
         })();
+
+        // 自定义关键词管理
+        let customWords = {};
+
+        // 页面加载时获取已有的自定义关键词
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCustomWords();
+        });
+
+        // 加载自定义关键词
+        function loadCustomWords() {
+            fetch('/api/custom_words')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.custom_words) {
+                        customWords = data.custom_words;
+                        renderCustomWords();
+                    }
+                })
+                .catch(error => {
+                    console.error('加载自定义关键词失败:', error);
+                });
+        }
+
+        // 添加自定义关键词
+        function addCustomWord() {
+            const originalWord = document.getElementById('original-word').value.trim();
+            const replacementWord = document.getElementById('replacement-word').value.trim();
+
+            if (!originalWord || !replacementWord) {
+                alert('请输入原始关键词和替换文本');
+                return;
+            }
+
+            fetch('/api/custom_words', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    original: originalWord,
+                    replacement: replacementWord
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    customWords[originalWord] = replacementWord;
+                    renderCustomWords();
+                    // 清空输入框
+                    document.getElementById('original-word').value = '';
+                    document.getElementById('replacement-word').value = '';
+                    showMessage('添加成功', 'success');
+                } else {
+                    showMessage('添加失败: ' + (data.error || '未知错误'), 'error');
+                }
+            })
+            .catch(error => {
+                console.error('添加自定义关键词失败:', error);
+                showMessage('添加失败: ' + error.message, 'error');
+            });
+        }
+
+        // 删除自定义关键词
+        function removeCustomWord(original) {
+            if (!confirm(`确定要删除关键词 "${original}" 吗？`)) {
+                return;
+            }
+
+            fetch('/api/custom_words', {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    original: original
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    delete customWords[original];
+                    renderCustomWords();
+                    showMessage('删除成功', 'success');
+                } else {
+                    showMessage('删除失败: ' + (data.error || '未知错误'), 'error');
+                }
+            })
+            .catch(error => {
+                console.error('删除自定义关键词失败:', error);
+                showMessage('删除失败: ' + error.message, 'error');
+            });
+        }
+
+        // 渲染自定义关键词列表
+        function renderCustomWords() {
+            const listContainer = document.getElementById('custom-words-list');
+            
+            if (Object.keys(customWords).length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+                        <p class="mt-2">暂无自定义关键词</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const listGroup = document.createElement('div');
+            listGroup.className = 'list-group';
+
+            for (const [original, replacement] of Object.entries(customWords)) {
+                const item = document.createElement('div');
+                item.className = 'list-group-item d-flex justify-content-between align-items-center';
+                item.innerHTML = `
+                    <div>
+                        <strong>${original}</strong>
+                        <i class="bi bi-arrow-right mx-2"></i>
+                        <span class="badge">${replacement}</span>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger" onclick="removeCustomWord('${original.replace(/'/g, "\\'")}')">
+                        <i class="bi bi-trash"></i> 删除
+                    </button>
+                `;
+                listGroup.appendChild(item);
+            }
+
+            listContainer.innerHTML = '';
+            listContainer.appendChild(listGroup);
+        }
+
+        // 显示消息提示
+        function showMessage(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type === 'success' ? 'success' : 'danger'} alert-dismissible fade show`;
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            const container = document.querySelector('.main-container');
+            container.insertBefore(alertDiv, container.firstChild);
+            
+            // 3秒后自动关闭
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 3000);
+        }
     </script>
 </body>
 </html>
